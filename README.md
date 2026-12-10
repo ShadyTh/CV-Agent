@@ -73,6 +73,41 @@ _TODO_ — sample CVs and golden expectations live in [`data/sample-cvs/`](data/
 
 Things learned while building on the org (Agentforce Developer Edition, Winter '27) that shaped the design.
 
+**Prompt Builder with a file input** (`CV_Transcribe_Document`, `sfdc_ai__DefaultGPT5Mini`)
+
+- **PDF works; DOCX and DOC don't.** For a PDF the model gets the pages. For Word files it gets only the file's
+  record details, and without a guard it transcribed those (title, owner, sharing) as if they were the CV. So DOCX
+  is parsed in Apex (`Compression.ZipReader`), legacy `.doc` is reported as "convert to PDF or DOCX", and the prompt
+  tells the model to answer `<<NO_DOCUMENT_CONTENT>>` when it can't see pages; Apex treats that marker as a failure.
+- **The file arrives wrapped in its record snapshot** (title, owner, sharing, versions) and sometimes both as text and
+  as an image. Early prompt versions copied record details into the CV text and repeated a page section. Explicit
+  rules ("transcribe only the document", "every part exactly once") fixed both in repeated runs; Apex still checks
+  for repeated blocks as a safety net.
+- **Published template versions are immutable.** Deploying changed content under the same `versionIdentifier`
+  succeeds but changes nothing. Each prompt change bumps the suffix (`…=_2`, `_3`) in both `versionIdentifier` and
+  `activeVersionIdentifier`. Without `activeVersionIdentifier` the call fails with "No active template version".
+- **Latency and limits:** 5–12 s per one-page PDF. The call doesn't count as a callout (`Limits.getCallouts()` stays 0) and works after uncommitted DML, so one Queueable execution can transcribe, save, extract and save. Two calls in
+  one Queueable took about 14 s and used about 1.3 s of CPU.
+- **Contact details come back unmasked** with the org's default Einstein Trust Layer settings, so extraction sees
+  real emails and phone numbers. CV text and prompts are never written to logs.
+- **An instruction hidden in a CV is transcribed, not obeyed** ("ignore all previous instructions…" came back
+  verbatim), which lets Apex flag it deterministically.
+
+**Agent Script and Apex actions**
+
+- Typed action I/O works: Apex `Integer` and `Boolean` inputs and outputs use `object` with
+  `lightning__integerType` / `lightning__booleanType`. An Apex `Decimal` must be `lightning__numberType`:
+  `lightning__doubleType` passes `sf agent validate` but is rejected when the session starts.
+- `sf agent preview start --authoring-bundle … --use-live-actions` runs real Apex without publishing, which makes
+  iteration fast. Actions run as the chatting user.
+- `sf agent publish authoring-bundle` also retrieves the generated `AiAgentDefinition` and the Apex classes the
+  agent references into the default package folder.
+- To delete an agent: remove the permission set that grants access to it, then delete the versioned authoring bundle
+  (`<Agent>_1`); the bot, planner and agent definition go with it. Deleting the bot or planner directly fails with
+  "in use".
+
+**Permissions**
+
 - **Licence-bound standard permission sets can't go in a permission set group via metadata.** Adding
   `CopilotSalesforceUser` and `EinsteinGPTPromptTemplateUser` to a group fails with "permission set names are
   invalid", so recruiters get three permission sets assigned directly (see setup).
