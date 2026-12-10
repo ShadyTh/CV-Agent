@@ -124,6 +124,60 @@ public class CvAgentTestFixtures {
     throw new IllegalArgumentException('Unknown fixture opening: ' + name);
   }
 
+  /**
+   * @param name demo opening title
+   * @return an unsaved Job_Opening__c with that opening's criteria
+   */
+  public static Job_Opening__c openingRecord(String name) {
+    RoleCriteria criteria = opening(name);
+    return new Job_Opening__c(
+      Name = name,
+      Status__c = 'Open',
+      Must_Have_Skills__c = String.join(criteria.mustHaves, '\n'),
+      Nice_To_Have_Skills__c = String.join(criteria.niceToHaves, '\n'),
+      Min_Years_Experience__c = criteria.minYears,
+      Required_Education_Level__c = criteria.educationLevel,
+      Additional_Criteria__c = criteria.additionalCriteria
+    );
+  }
+
+  /**
+   * Saves processed candidates for fixture CVs as the pipeline would: CV text, the analyzer's card, the header
+   * fields and the skill rows (Ready, or Needs Review for the CV with text aimed at AI tools).
+   * @param openingId opening they applied to
+   * @param keys fixture CV keys
+   * @return the saved candidates by fixture key
+   */
+  public static Map<String, Candidate__c> insertCandidates(
+    Id openingId,
+    List<String> keys
+  ) {
+    List<Candidate__c> rows = new List<Candidate__c>();
+    for (String key : keys) {
+      rows.add(
+        new Candidate__c(
+          Name = name(key),
+          Job_Opening__c = openingId,
+          Processing_Status__c = 'Processing',
+          Dedupe_Key__c = openingId + '|' + key,
+          Source_File_Name__c = (String) cv(key).get('file'),
+          Source_File_Type__c = ((String) cv(key).get('file'))
+            .substringAfterLast('.')
+            .toUpperCase(),
+          Text_Source__c = (String) cv(key).get('textSource'),
+          CV_Text__c = text(key)
+        )
+      );
+    }
+    insert rows;
+    Map<String, Candidate__c> byKey = new Map<String, Candidate__c>();
+    for (Integer i = 0; i < keys.size(); i++) {
+      CandidateRepository.saveCard(rows[i], analyze(keys[i]));
+      byKey.put(keys[i], rows[i]);
+    }
+    return byKey;
+  }
+
   public static Map<String, Object> evaluations() {
     return (Map<String, Object>) data().get('evaluations');
   }

@@ -69,6 +69,8 @@ private class SecurityModelTest {
         'Archive, do not delete'
       );
       Assert.isFalse(Schema.SObjectType.Agent_Audit_Log__c.isAccessible());
+      // Without Create, EventBus.publish fails and the audit entry is lost. Salesforce drops Create without Read.
+      Assert.isTrue(Schema.SObjectType.CV_Agent_Log__e.isCreateable());
     }
   }
 

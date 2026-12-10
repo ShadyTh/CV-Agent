@@ -168,7 +168,11 @@ public inherited sharing class RecommendationFormatter {
         ' (line ' +
         c.ref +
         (String.isNotBlank(c.quote)
-          ? ': "' + c.quote.abbreviate(MAX_QUOTE) + '"'
+          ? ': "' +
+            c.quote.trim()
+              .replaceAll('^[-*\u2022]\\s*', '')
+              .abbreviate(MAX_QUOTE) +
+            '"'
           : '') +
         ')';
     }

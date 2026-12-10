@@ -11,25 +11,7 @@ public class TestDataFactory {
    * @return the inserted user
    */
   public static User recruiter() {
-    Profile standardUser = [
-      SELECT Id
-      FROM Profile
-      WHERE Name = 'Standard User'
-      LIMIT 1
-    ];
-    String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
-    User user = new User(
-      ProfileId = standardUser.Id,
-      LastName = 'Recruiter',
-      FirstName = 'Test',
-      Alias = 'trec' + unique.left(4),
-      Email = 'recruiter' + unique + '@example.com',
-      Username = 'cv-agent-recruiter-' + unique + '@example.com.test',
-      TimeZoneSidKey = 'Europe/Amsterdam',
-      LocaleSidKey = 'en_US',
-      EmailEncodingKey = 'UTF-8',
-      LanguageLocaleKey = 'en_US'
-    );
+    User user = standardUser('Recruiter');
     System.runAs(new User(Id = UserInfo.getUserId())) {
       insert user;
       PermissionSet permissionSet = [
@@ -43,6 +25,44 @@ public class TestDataFactory {
       );
     }
     return user;
+  }
+
+  /**
+   * A Standard User without any CV Agent permission set.
+   * @return the inserted user
+   */
+  public static User outsider() {
+    User user = standardUser('Outsider');
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      insert user;
+    }
+    return user;
+  }
+
+  private static User standardUser(String lastName) {
+    Profile standardUser = [
+      SELECT Id
+      FROM Profile
+      WHERE Name = 'Standard User'
+      LIMIT 1
+    ];
+    String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
+    return new User(
+      ProfileId = standardUser.Id,
+      LastName = lastName,
+      FirstName = 'Test',
+      Alias = lastName.left(4).toLowerCase() + unique.left(4),
+      Email = lastName.toLowerCase() + unique + '@example.com',
+      Username = 'cv-agent-' +
+        lastName.toLowerCase() +
+        '-' +
+        unique +
+        '@example.com.test',
+      TimeZoneSidKey = 'Europe/Amsterdam',
+      LocaleSidKey = 'en_US',
+      EmailEncodingKey = 'UTF-8',
+      LanguageLocaleKey = 'en_US'
+    );
   }
 
   /**

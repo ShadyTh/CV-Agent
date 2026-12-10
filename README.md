@@ -14,14 +14,15 @@ An Agentforce employee agent, backed by Apex and Lightning Web Components, that 
 
 1. [Architecture overview](#architecture-overview)
 2. [Data model and Candidate Card design](#data-model-and-candidate-card-design)
-3. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
-4. [Assumptions](#assumptions)
-5. [Known limitations](#known-limitations)
-6. [Testing approach](#testing-approach)
-7. [Platform findings](#platform-findings)
-8. [Setup and deployment](#setup-and-deployment)
-9. [Demo](#demo)
-10. [What I would improve with more time](#what-i-would-improve-with-more-time)
+3. [Search, answers, evaluation and bookmarks](#search-answers-evaluation-and-bookmarks)
+4. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
+5. [Assumptions](#assumptions)
+6. [Known limitations](#known-limitations)
+7. [Testing approach](#testing-approach)
+8. [Platform findings](#platform-findings)
+9. [Setup and deployment](#setup-and-deployment)
+10. [Demo](#demo)
+11. [What I would improve with more time](#what-i-would-improve-with-more-time)
 
 ## Architecture overview
 
@@ -51,7 +52,9 @@ candidate's contact details (history-tracked, never used in scoring) but can't e
 snapshotted: only the ingestion, evaluation and bookmark services write those fields, after their own access checks.
 A recruiter can delete a candidate they uploaded (say, a CV sent to the wrong opening) unless someone has bookmarked
 it. Bookmarks can be archived, not deleted, and a validation rule checks that a bookmark's candidate and opening match
-its evaluation. Audit log entries are append-only and visible only with `CV_Agent_Audit_Viewer`.
+its evaluation. Audit log entries are append-only and visible only with `CV_Agent_Audit_Viewer`. Recruiters can
+publish the `CV_Agent_Log__e` event (that is how their actions are logged), which the platform only grants together
+with Read; the event carries ids, counts and redacted error text, never CV text, questions or prompts.
 
 ### Candidate Card
 
@@ -136,6 +139,71 @@ candidateCard (Candidate page) shows the card, its issues, the line references a
 - **Writes of derived data are system mode** after the intake checks; recruiters have no Create permission on
   `Candidate__c` and read-only access to every derived field.
 
+## Search, answers, evaluation and bookmarks
+
+The agent reaches all of this through seven invocable actions in `classes/agent/`. Inputs are flat strings (names or
+ids, comma-separated lists, numbers checked in Apex); the output is one summary formatted in Apex plus record ids, so
+the agent presents results rather than computing them. Names resolve by exact match, then prefix, word start and
+anywhere; when several records match, the action answers with the choices instead of guessing. Errors come back as
+messages the agent can relay, never as exceptions, and each request writes one audit entry.
+
+| Action                    | What it does                                                                             | Measured     |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ------------ |
+| `IngestCvs`               | Processes the CV files attached to an opening (same service as the upload component)     | < 1 s, async |
+| `CheckIngestionStatus`    | Ready / needs review / failed / in progress, for an opening or named candidates          | ~60 ms       |
+| `FindCandidates`          | Filters by opening, skills (all must match), minimum years, education level and keywords | ~160 ms      |
+| `GetCandidateCard`        | One candidate's card as text, plus their evaluation when a comparison is given           | ~60 ms       |
+| `AnswerCandidateQuestion` | Answers a question about one or more candidates with verified line references            | 3.5–4 s      |
+| `EvaluateCandidates`      | Ranks candidates for an opening or for criteria given in the request, and saves the run  | ~300 ms (5)  |
+| `BookmarkCandidate`       | Saves one candidate of a comparison, with notes                                          | ~150 ms      |
+
+Timings are for the actions alone, measured in the org from anonymous Apex and rolled back; the agent's own reasoning
+time comes on top. Only `AnswerCandidateQuestion` calls a model.
+
+**Search** (`CandidateSearchService`)
+
+- Skills match verified `Candidate_Skill__c` rows through aliases and implications (asking for CI/CD finds a CV that
+  shows GitHub Actions). A candidate must show every skill asked for; each match says how ("shown in a role" or
+  "listed only") and on which line.
+- Keywords search the stored CV text with light stemming ("mentoring" also finds mentored and mentorship; "sales"
+  does not match Salesforce) and quote the matching line. With more than 50 candidates in scope, SOSL narrows the
+  pool first so CV text is loaded for few candidates.
+- Results are alphabetical, and the summary says so. Ranking is the evaluator's job, with a rubric behind it.
+
+**Grounded answers** (`GroundedAnswerService`, prompt template `CV_Answer_Question`)
+
+- For up to 5 candidates the model reads each full, line-numbered CV. For up to 30 it reads their verified Candidate
+  Card facts, each with its line number, and the answer says so. Beyond that the agent asks to narrow down.
+- Each CV sits in a `<<CANDIDATE C1>> … <<END C1>>` block labelled by id, not by name; Apex puts the names back.
+- Every citation is checked against the stored CV text at the cited line (±1 line, normalised). Lines flagged as
+  text aimed at AI tools never count as evidence. An answer with no verified line is withheld ("no supporting line
+  was found in the CV"), and so is the cross-candidate summary. "Not stated in the CV" is a normal answer.
+- Questions about protected characteristics (age, gender, religion, ethnicity, nationality, marital status, children,
+  disability, sexual orientation…) are declined in Apex before any model call; the prompt also tells the model to
+  decline. The audit entry records counts (candidates, citations, verified), never the question.
+
+**Evaluation** (`EvaluationService`)
+
+- Criteria come from the opening or from the request (role title, must-haves, nice-to-haves, minimum years,
+  education); criteria in the request override the opening's.
+- Without named candidates, the opening's processed candidates are evaluated. Above 15 (the comparison limit) they
+  are shortlisted by how many required skills their verified skill rows show, and the summary says so.
+- Scoring is the deterministic rubric above; there is no model call. Every candidate in the run gets a
+  `Candidate_Evaluation__c` row (criteria snapshot, breakdown JSON, explanation, strengths, concerns, interview
+  focus) under one `Comparison_Id__c`. CVs that aren't processed yet are listed as not evaluated.
+
+**Bookmarks** (`BookmarkService`)
+
+- A bookmark refers to an evaluation inside a comparison, so the candidate must be part of it. The agent passes the
+  comparison id from its own state, a candidate name and the notes; it never retypes scores.
+- The overview, score, tier, rank and reasoning are copied from the stored evaluation on the server, and a validation
+  rule keeps that snapshot from changing.
+- There is one bookmark per evaluation and recruiter (`Unique_Key__c`). Bookmarking again adds the new notes with a
+  timestamp, skips notes that are already there and reactivates an archived bookmark. A new evaluation gives a new
+  bookmark, so earlier ones stay as history.
+- Notes and status belong to the recruiter and are written in user mode; the snapshot is written in system mode after
+  the service's checks.
+
 ## Key design decisions and trade-offs
 
 _TODO_
@@ -156,6 +224,13 @@ _TODO_
 - **Polling, not push**, for processing status (simple and reliable on a record page; Platform Events are listed
   under improvements).
 - `PromptTemplateGateway`'s success path can't run in Apex tests; it is covered by the org golden check instead.
+- **Keyword search is literal and English-centric:** light suffix stemming, no synonyms beyond the skill aliases and
+  no semantic search. Vector search over the CV text (Data 360) is the scaling path.
+- **Freshly processed CVs can be missed by the SOSL pre-filter** for a few minutes (search index lag). It only runs
+  with more than 50 candidates in scope; below that the CV text is scanned directly.
+- **Questions cover at most 30 candidates** (5 with full CV text) and take 3–5 s.
+- **The protected-topic guard is an English word list.** It catches common phrasings; the model's own instruction to
+  decline is the second line of defence.
 
 _More limitations are added as the remaining phases land._
 
@@ -176,6 +251,12 @@ _More limitations are added as the remaining phases land._
   errors, the finalizer, duplicates, files not attached to the opening, limits, and reprocessing rights, as a
   recruiter. `DocxTextExtractorTest` parses the real sample `.docx` (stored in the fixtures) and must produce exactly
   the stored-text fixture, plus a synthetic file with headers, a text box, tracked deletions, a table and a footer.
+- **Search, answers, evaluation, bookmarks and actions** run as a recruiter against fixture candidates built from the
+  golden set: name resolution and ambiguity; search by skill, alias, implication, keyword, years and education; answers
+  in both modes with citation checks, withheld answers, suspicious lines, the decline guard and retryable bad replies;
+  evaluation rows, shortlisting and the no-strong-match case; bookmark snapshots, repeat bookmarks, one bookmark per
+  recruiter, the locked snapshot, candidates outside the comparison and full notes; each action's friendly errors and
+  the per-call request cap, with one audit entry per request.
 - **LWC Jest** covers the Candidate Card view model (statuses, unverified values, skill groups, issue order).
 - **Org golden check.** `scripts/load-sample-cvs.py` uploads the sample CVs (including the `.doc` and the duplicate)
   through the same service as the UI; `scripts/golden-check.py` compares the resulting cards with
@@ -220,6 +301,19 @@ Things learned while building on the org (Agentforce Developer Edition, Winter '
   ready about 30 s after upload.
 - **Apex tests can't chain Queueables** (the stack depth is 1), and the platform also refuses jobs past the chain
   depth limit in production. The processing job catches that refusal and marks the CV Failed instead of crashing.
+
+**Apex and the platform**
+
+- **A platform event needs Create permission for the user publishing it, even from Apex.** Without it
+  `EventBus.publish` returns "Access to entity denied" and the audit entry is lost; a test running as a recruiter
+  caught this. Create also needs Read: a permission set with Create alone deploys, but the platform silently drops it.
+- **Static SOSL doesn't accept `WITH USER_MODE`** (a parse error); `Search.query(query, AccessLevel.USER_MODE)` does.
+- **Answering a question takes 3.5–4 s** for one or five full-text CVs (`sfdc_ai__DefaultGPT5Mini`).
+- **The model doesn't reliably decline protected-attribute questions** from the prompt alone (it didn't decline an
+  age question in testing), so Apex declines them first.
+- **The model copies labels into quotes** when it reads labelled card facts (`Skill (listed): "Apex"` came back as
+  quote `Skill (listed): Apex`). The prompt asks for the quoted words only and Apex strips such a label before
+  checking the quote.
 
 **Agent Script and Apex actions**
 
