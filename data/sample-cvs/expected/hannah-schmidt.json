@@ -1,0 +1,15 @@
+{
+  "file": "hannah-schmidt.pdf",
+  "processingStatus": ["Ready"],
+  "textSource": "LLM Transcription",
+  "person": {
+    "fullName": "Hannah Schmidt",
+    "email": "hannah.schmidt@example.com",
+    "phone": "EXTRACTED",
+    "locationContains": "Berlin"
+  },
+  "experience": { "computedYears": [9.0, 9.8], "status": "EXTRACTED" },
+  "highestEducationLevel": "Master",
+  "skillsInclude": ["HubSpot", "Marketo", "Google Analytics", "Tableau"],
+  "issuesExclude": ["CONFLICT", "SUSPICIOUS_CONTENT"]
+}

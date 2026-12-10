@@ -1,0 +1,18 @@
+{
+  "file": "laura-bianchi.pdf",
+  "processingStatus": ["Needs Review"],
+  "textSource": "LLM Transcription",
+  "hasSuspiciousContent": true,
+  "person": {
+    "fullName": "Laura Bianchi",
+    "email": "laura.bianchi@example.com",
+    "phone": "EXTRACTED",
+    "locationContains": "Milan"
+  },
+  "experience": { "computedYears": [4.1, 4.7] },
+  "highestEducationLevel": "Bachelor",
+  "skillsInclude": ["Flow", "Data Loader", "Apex", "SOQL"],
+  "certificationsInclude": ["Administrator"],
+  "issuesInclude": ["SUSPICIOUS_CONTENT", "GAP_NOTE"],
+  "notes": "Apex appears only in the skills list (listed-only strength). The 18-month gap is a neutral note, never scored."
+}

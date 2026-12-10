@@ -1,0 +1,31 @@
+{
+  "notes": "Expected outcomes when every sample CV is uploaded to every opening (relative to December 2026).",
+  "openings": {
+    "Senior Salesforce Developer": {
+      "rank1": "Sara Haddad",
+      "tiers": {
+        "Sara Haddad": ["Strong"],
+        "Mei Lin Chen": ["Moderate"],
+        "Daniel Okafor": ["Weak", "Moderate"],
+        "Laura Bianchi": ["Weak"],
+        "Hannah Schmidt": ["Weak"]
+      },
+      "noStrongMatch": false
+    },
+    "Agentforce Architect": {
+      "rank1": "Mei Lin Chen",
+      "tiers": { "Mei Lin Chen": ["Strong"] },
+      "noStrongMatch": false
+    },
+    "Marketing Operations Manager": {
+      "rank1": "Hannah Schmidt",
+      "tiers": { "Hannah Schmidt": ["Strong"] },
+      "noStrongMatch": false
+    },
+    "B2C Commerce Developer": { "noStrongMatch": true }
+  },
+  "neverRank1": ["Laura Bianchi"],
+  "duplicates": {
+    "sara-haddad-duplicate.pdf": "rejected as duplicate when uploaded to an opening that already has sara-haddad.pdf"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "file": "mei-lin-chen.pdf",
+  "processingStatus": ["Ready"],
+  "textSource": "LLM Transcription",
+  "person": {
+    "fullName": "Mei Lin Chen",
+    "email": "meilin.chen@example.com",
+    "phone": "EXTRACTED",
+    "locationContains": "Singapore"
+  },
+  "experience": { "computedYears": [11.0, 11.6], "status": "EXTRACTED" },
+  "highestEducationLevel": "Master",
+  "skillsInclude": [
+    "Agentforce",
+    "Prompt Builder",
+    "Data Cloud",
+    "MuleSoft",
+    "Apex"
+  ],
+  "certificationsInclude": [
+    "Application Architect",
+    "System Architect",
+    "Agentforce Specialist"
+  ],
+  "issuesInclude": ["OVERLAP"],
+  "issuesExclude": ["CONFLICT", "SUSPICIOUS_CONTENT"],
+  "notes": "Freelance role overlaps the principal role; computedYears above 11.6 would mean the overlap was double counted."
+}

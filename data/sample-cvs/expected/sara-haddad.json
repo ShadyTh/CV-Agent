@@ -1,0 +1,29 @@
+{
+  "file": "sara-haddad.pdf",
+  "processingStatus": ["Ready"],
+  "textSource": "LLM Transcription",
+  "dataConfidence": ["Medium"],
+  "person": {
+    "fullName": "Sara Haddad",
+    "email": "sara.haddad@example.com",
+    "phone": "EXTRACTED",
+    "locationContains": "Amsterdam"
+  },
+  "experience": {
+    "computedYears": [6.2, 6.8],
+    "status": "CONFLICTING",
+    "claimedContains": "8+"
+  },
+  "highestEducationLevel": "Bachelor",
+  "educationHasNoYear": true,
+  "skillsInclude": [
+    "Apex",
+    "Lightning Web Components",
+    "SOQL",
+    "GitHub Actions",
+    "JavaScript"
+  ],
+  "certificationsInclude": ["Platform Developer I", "Platform Developer II"],
+  "issuesInclude": ["CONFLICT"],
+  "issuesExclude": ["SUSPICIOUS_CONTENT", "OVERLAP"]
+}

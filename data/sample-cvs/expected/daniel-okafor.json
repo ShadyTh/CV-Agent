@@ -1,0 +1,18 @@
+{
+  "file": "daniel-okafor.docx",
+  "processingStatus": ["Ready", "Needs Review"],
+  "textSource": "Deterministic",
+  "person": {
+    "fullName": "Daniel Okafor",
+    "email": "daniel.okafor@example.com",
+    "phone": "MISSING",
+    "locationContains": "Manchester"
+  },
+  "experience": { "computedYears": [4.0, 4.9], "status": "INFERRED" },
+  "highestEducationLevel": null,
+  "skillsInclude": ["Apex", "Visualforce", "SOQL", "Flow"],
+  "certificationsInclude": ["Platform Developer I"],
+  "issuesInclude": ["MISSING", "INFERRED"],
+  "issuesExclude": ["SUSPICIOUS_CONTENT", "CONFLICT"],
+  "notes": "Contact details live only in the Word header part; email/location must still be extracted."
+}

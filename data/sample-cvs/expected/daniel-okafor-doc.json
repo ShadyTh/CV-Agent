@@ -1,0 +1,5 @@
+{
+  "file": "daniel-okafor.doc",
+  "processingStatus": ["Ready", "Needs Review"],
+  "notes": "Legacy binary .doc. Either processed via Prompt Builder file input (if the Phase 2 spike shows it is accepted) or Needs Review with an actionable 'convert to PDF/DOCX' message - never Failed and never silently empty."
+}
