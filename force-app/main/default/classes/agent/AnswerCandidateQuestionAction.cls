@@ -18,7 +18,7 @@ public with sharing class AnswerCandidateQuestionAction {
     public String candidates;
     @InvocableVariable(
       label='Job Opening'
-      description='Optional: the opening (title or id). Without candidate names, the question covers all its candidates.'
+      description='Optional: the job opening (title or id). Without candidate names, the question covers all its candidates; with names, it only tells apart candidates who share a name.'
     )
     public String opening;
   }
@@ -58,7 +58,8 @@ public with sharing class AnswerCandidateQuestionAction {
       try {
         Request request = requests[i];
         Job_Opening__c opening = RecordResolver.opening(request.opening);
-        List<Candidate__c> candidates = RecordResolver.candidates(
+        // Named candidates are found wherever they applied; the opening only settles a tie between namesakes.
+        List<Candidate__c> candidates = RecordResolver.candidatesPreferring(
           request.candidates,
           opening?.Id
         );

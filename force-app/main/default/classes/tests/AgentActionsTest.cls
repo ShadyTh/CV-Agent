@@ -5,11 +5,15 @@
 @IsTest
 private class AgentActionsTest {
   private static final String DEVELOPER = 'Senior Salesforce Developer';
+  private static final String COMMERCE = 'B2C Commerce Developer';
 
   @TestSetup
   static void setup() {
     Job_Opening__c developer = CvAgentTestFixtures.openingRecord(DEVELOPER);
-    insert developer;
+    insert new List<Job_Opening__c>{
+      developer,
+      CvAgentTestFixtures.openingRecord(COMMERCE)
+    };
     CvAgentTestFixtures.insertCandidates(
       developer.Id,
       new List<String>{ 'sara-haddad', 'mei-lin-chen', 'daniel-okafor' }
@@ -358,5 +362,37 @@ private class AgentActionsTest {
         'Not processed:\n- c.doc: Save it as PDF or DOCX.',
       IngestCvsAction.summarize(opening, results)
     );
+  }
+
+  @IsTest
+  static void namedCandidatesAreFoundWhicheverOpeningTheAgentPasses() {
+    System.runAs(TestDataFactory.recruiter()) {
+      GetCandidateCardAction.Request card = new GetCandidateCardAction.Request();
+      card.candidate = 'Sara';
+      card.opening = COMMERCE; // the role being discussed; Sara applied to the developer opening
+      String shown = GetCandidateCardAction.run(
+          new List<GetCandidateCardAction.Request>{ card }
+        )[0]
+        .summary;
+      Assert.isTrue(
+        shown.startsWith(
+          'Sara Haddad (applied to Senior Salesforce Developer)'
+        ),
+        shown
+      );
+
+      AnswerCandidateQuestionAction.Request question = new AnswerCandidateQuestionAction.Request();
+      question.question = 'How old is Sara?';
+      question.candidates = 'Sara';
+      question.opening = COMMERCE;
+      Assert.areEqual(
+        GroundedAnswerService.DECLINED_MESSAGE,
+        AnswerCandidateQuestionAction.run(
+            new List<AnswerCandidateQuestionAction.Request>{ question }
+          )[0]
+          .summary,
+        'Resolved Sara, then declined before any model call'
+      );
+    }
   }
 }

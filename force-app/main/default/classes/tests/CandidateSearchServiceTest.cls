@@ -249,8 +249,17 @@ private class CandidateSearchServiceTest {
       );
       Assert.isTrue(
         new CandidateSearchService()
+          .card(candidate, null)
+          .endsWith(
+            'Not evaluated here: a score, strengths and concerns come from evaluating Sara Haddad for a role.'
+          )
+      );
+      Assert.isTrue(
+        new CandidateSearchService()
           .card(candidate, 'other')
-          .endsWith('Sara Haddad was not part of that comparison.')
+          .endsWith(
+            'Sara Haddad was not part of the latest evaluation, so there is no score, strengths or concerns for them yet: evaluate them for the role first.'
+          )
       );
     }
   }

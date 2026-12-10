@@ -11,7 +11,7 @@ public with sharing class GetCandidateCardAction {
     public String candidate;
     @InvocableVariable(
       label='Job Opening'
-      description='Optional: the opening the candidate applied to, when several candidates share a name.'
+      description='Optional: a job opening, used only to tell apart candidates who share a name.'
     )
     public String opening;
     @InvocableVariable(
@@ -55,7 +55,9 @@ public with sharing class GetCandidateCardAction {
       try {
         Request request = requests[i];
         Job_Opening__c opening = RecordResolver.opening(request.opening);
-        List<Candidate__c> found = RecordResolver.candidates(
+        // The opening only settles a tie: the agent sometimes passes the opening being discussed, not the one the
+        // candidate applied to.
+        List<Candidate__c> found = RecordResolver.candidatesPreferring(
           request.candidate,
           opening?.Id
         );

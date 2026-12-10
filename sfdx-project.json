@@ -3,6 +3,10 @@
     {
       "path": "force-app",
       "default": true
+    },
+    {
+      "path": "post-publish",
+      "default": false
     }
   ],
   "name": "CV Agent",

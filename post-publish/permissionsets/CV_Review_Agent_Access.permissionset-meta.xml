@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <agentAccesses>
+        <agentName>CV_Review_Agent</agentName>
+        <enabled>true</enabled>
+    </agentAccesses>
+    <description
+  >Access to the CV Review Agent in the Agentforce panel. Deploy after the agent is published (it must exist first). Recruiters also need CV_Agent_Recruiter, CopilotSalesforceUser and EinsteinGPTPromptTemplateUser.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>CV Review Agent Access</label>
+</PermissionSet>

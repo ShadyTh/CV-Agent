@@ -132,10 +132,14 @@ public with sharing class CandidateSearchService {
       candidate,
       CandidateCard.fromJson(json)
     );
-    if (String.isNotBlank(comparisonId)) {
-      text += '\n\n' + evaluation(candidate, comparisonId.trim());
-    }
-    return text.abbreviate(MAX_CARD);
+    // The closing line matters to the agent: without an evaluation there is no score, strength or concern to show.
+    String closing = String.isBlank(comparisonId)
+      ? 'Not evaluated here: a score, strengths and concerns come from evaluating ' +
+        candidate.Name +
+        ' for a role.'
+      : evaluation(candidate, comparisonId.trim());
+    Integer room = Math.max(MAX_CARD - closing.length() - 2, MAX_CARD / 2);
+    return (text.abbreviate(room) + '\n\n' + closing).abbreviate(MAX_CARD);
   }
 
   /**
@@ -513,7 +517,9 @@ public with sharing class CandidateSearchService {
       LIMIT 1
     ];
     if (rows.isEmpty()) {
-      return candidate.Name + ' was not part of that comparison.';
+      return candidate.Name +
+        ' was not part of the latest evaluation, so there is no score, strengths or concerns for them yet: ' +
+        'evaluate them for the role first.';
     }
     Candidate_Evaluation__c e = rows[0];
     List<String> lines = new List<String>{
