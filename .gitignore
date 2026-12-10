@@ -46,3 +46,11 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# CV Agent
+# Your own (anonymised) CVs for local testing — never committed
+data/private-cvs/
+# Assignment brief (the company's document) — kept out of the repo
+docs/Salesforce CV Agent Task.pdf
+# Agent preview traces
+.sfdx/agents/

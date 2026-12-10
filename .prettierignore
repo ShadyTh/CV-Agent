@@ -9,3 +9,5 @@
 .vscode
 
 coverage/
+# Sample-CV sources use pandoc fenced divs; keep them byte-for-byte
+data/sample-cvs/src/
