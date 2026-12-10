@@ -53,7 +53,54 @@ A recruiter can delete a candidate they uploaded (say, a CV sent to the wrong op
 it. Bookmarks can be archived, not deleted, and a validation rule checks that a bookmark's candidate and opening match
 its evaluation. Audit log entries are append-only and visible only with `CV_Agent_Audit_Viewer`.
 
-_TODO_ — Candidate Card JSON schema and data-quality rules.
+### Candidate Card
+
+The card is JSON (schema v1, class `CandidateCard`) stored in `Candidate__c.Card_JSON__c`, with the fields people
+filter on copied to the record. The LLM only reads: it returns values, line numbers, short quotes and raw date strings
+(`CvExtraction`). `CandidateCardAnalyzer` then decides everything else in Apex:
+
+- **Every value has a status and evidence.** `EXTRACTED`, `INFERRED` (with how), `MISSING` or `CONFLICTING`, plus the
+  line in `CV_Text__c` and a quote. `EvidenceVerifier` checks each quote at the cited line (±1 line, a quote split over
+  a line break, formatting differences ignored, paraphrases rejected). A value or skill whose quote isn't found is kept
+  but marked unverified, and earns no points.
+- **Experience is computed, not read.** Dates are parsed in Apex; overlapping roles are merged so concurrent work
+  counts once (`OVERLAP` note); year-only dates count from July to June (`INFERRED`). A claimed total ("8+ years")
+  that differs from the dated roles by more than the tolerance is a `CONFLICT`: both values are kept, neither wins.
+  Gaps of 6+ months are a neutral `GAP_NOTE`, never scored and never raised as a concern.
+- **Skill strength comes from where the evidence is.** A verified mention inside a role's lines is `IN_ROLE`; a
+  verified mention elsewhere is `LISTED_ONLY`; "currently learning" is `LEARNING`. Names are canonicalised through
+  `Skill_Alias__mdt` ("LWC" → Lightning Web Components, "Apex (basic)" → Apex with qualifier "basic").
+- **CV text is untrusted.** Lines addressed to AI tools ("ignore all previous instructions", "note to AI screening
+  systems") are flagged `SUSPICIOUS_CONTENT`, can never serve as evidence and send the card to review. Wording can't
+  move a score: only verified evidence scores.
+- **No age proxies.** Graduation years are stripped from education; names are never used in scoring.
+- **Data quality is explicit.** Completeness (9 checks), verification rate and confidence (High / Medium / Low; capped
+  at Medium for PDF text, which is an LLM transcription we can't check against the original). A missing name, low
+  confidence, suspicious content or a cut-off extraction sets the status to `Needs Review` with the reasons.
+
+### Scoring rubric
+
+`ScoringEngine` is deterministic: the same cards and criteria always give the same ranking.
+
+| Category            | Weight | How it is scored                                                                                                               |
+| ------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------ |
+| Must-have skills    |     50 | Per skill: in a role 1.0 · listed only 0.6 · found only by whole-word text search 0.5 · claimed but unverified 0 · not found 0 |
+| Relevant experience |     25 | Merged months of the roles that show a must-have, divided by the minimum                                                       |
+| Nice-to-have skills |     15 | As must-haves                                                                                                                  |
+| Education           |     10 | Highest verified level vs the required level; no education in the CV = not assessed                                            |
+
+- Weights (and credits and thresholds) live in `CV_Agent_Setting__mdt`, and are normalised over the categories an
+  opening uses: a role with no education requirement is still scored out of 100. Every evaluation stores a rubric
+  version (a hash of these values).
+- Implications count: GitHub Actions satisfies CI/CD, HubSpot satisfies Marketing Automation and CRM.
+- A missing skill is `NOT_FOUND` ("validate in interview"), never "not met": absence from a CV isn't absence of the
+  skill. Free-text additional criteria are listed as not assessed.
+- **Coverage** is the share of the weight that could be assessed. Below 50% the tier is `Insufficient Data`.
+- **Tier:** Strong ≥ 75, Moderate ≥ 55, else Weak, but a must-have that is not found or unverified caps the tier
+  at Moderate. Candidates are ranked by tier, then score, must-have credit, coverage and record id (never by name).
+- If nobody is Strong, the summary says so and names the best available candidate with the gaps to validate.
+- `RecommendationFormatter` writes the explanation in Apex (per-criterion points with line references, why #1 is
+  above #2, trade-offs among the top three), so the agent presents a ranking instead of computing one.
 
 ## Key design decisions and trade-offs
 
@@ -69,7 +116,21 @@ _TODO_
 
 ## Testing approach
 
-_TODO_ — sample CVs and golden expectations live in [`data/sample-cvs/`](data/sample-cvs/README.md).
+- **Golden set.** Five synthetic CVs in [`data/sample-cvs/`](data/sample-cvs/README.md), each with planted edge cases
+  and a JSON file of expectations (key values, computed years, issues, tiers per demo opening).
+  `scripts/build-test-fixtures.py` packs their stored text, an LLM-style extraction and the expectations into the
+  `CvAgentTestFixtures` static resource. `CandidateCardAnalyzerTest` and `ScoringEngineTest` assert the same
+  expectations that the org-level golden check uses after prompt changes.
+- **Table-driven unit tests** for dates, evidence matching, injection rules (positives and look-alikes that must not
+  match), aliases, scoring edge cases (ties, caps, coverage, implications, lazy CV text loading) and explanations.
+- **Security tests** run as a Standard User with only `CV_Agent_Recruiter`: derived fields are read-only, contact
+  fields and bookmark notes are editable, other owners' records are read-only, the audit log is invisible.
+- **Audit logging** is tested end to end through the platform event (`Test.getEventBus()`), including redaction.
+
+```bash
+sf apex run test --target-org cv-agent --test-level RunLocalTests --code-coverage --wait 20
+python3 scripts/build-test-fixtures.py   # after changing a sample CV, its expectations or the demo openings
+```
 
 ## Platform findings
 

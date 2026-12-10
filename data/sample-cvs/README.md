@@ -17,6 +17,12 @@ Put your own (anonymised) CVs in `data/private-cvs/` — that folder is gitignor
 | `hannah-schmidt.pdf`        | PDF                       | Non-tech profile: 9 years total but 0 relevant years for developer roles. Proves the design is domain-agnostic (aliases are config).                  |
 | `sara-haddad-duplicate.pdf` | PDF (byte-identical copy) | Duplicate detection must use the file checksum, not the file name.                                                                                    |
 
+## Stored-text fixtures (`fixtures/`)
+
+The text each CV becomes after ingestion (PDF: a real transcription from the Phase 2 spike; DOCX: the deterministic
+extractor's layout). `scripts/build-test-fixtures.py` combines them with LLM-style extractions and the expectations
+below into the `CvAgentTestFixtures` static resource used by the Apex tests.
+
 ## Golden expectations (`expected/`)
 
 One JSON file per CV describes what a correct Candidate Card must contain; `expected/evaluations.json` describes the

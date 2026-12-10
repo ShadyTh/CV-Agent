@@ -1,0 +1,177 @@
+/**
+ * Test access to the CvAgentTestFixtures static resource: the sample CVs' stored text, an LLM-style extraction for
+ * each, their golden expectations and the demo openings. Built by scripts/build-test-fixtures.py from
+ * data/sample-cvs, so the Apex tests assert the same expectations as the org-level golden check.
+ */
+@IsTest
+public class CvAgentTestFixtures {
+  public static final List<String> CV_KEYS = new List<String>{
+    'sara-haddad',
+    'daniel-okafor',
+    'mei-lin-chen',
+    'laura-bianchi',
+    'hannah-schmidt'
+  };
+
+  private static Map<String, Object> data;
+
+  public static Map<String, Object> data() {
+    if (data == null) {
+      StaticResource resource = [
+        SELECT Body
+        FROM StaticResource
+        WHERE Name = 'CvAgentTestFixtures'
+        LIMIT 1
+      ];
+      data = (Map<String, Object>) JSON.deserializeUntyped(
+        resource.Body.toString()
+      );
+    }
+    return data;
+  }
+
+  /** The date "Present" means in the fixtures (December 2026). */
+  public static Date asOf() {
+    return Date.valueOf((String) data().get('asOf'));
+  }
+
+  public static Map<String, Object> cv(String key) {
+    for (Object item : (List<Object>) data().get('cvs')) {
+      Map<String, Object> cv = (Map<String, Object>) item;
+      if (cv.get('key') == key) {
+        return cv;
+      }
+    }
+    throw new IllegalArgumentException('Unknown fixture CV: ' + key);
+  }
+
+  public static String text(String key) {
+    return (String) cv(key).get('text');
+  }
+
+  public static String name(String key) {
+    return (String) cv(key).get('name');
+  }
+
+  public static Map<String, Object> expected(String key) {
+    return (Map<String, Object>) cv(key).get('expected');
+  }
+
+  public static CvExtraction extraction(String key) {
+    return CvExtraction.parse(JSON.serialize(cv(key).get('extraction')));
+  }
+
+  /**
+   * @param key fixture CV key
+   * @return the Candidate Card the analyzer builds from the fixture extraction, with the real alias metadata
+   */
+  public static CandidateCard analyze(String key) {
+    CandidateCardAnalyzer.Context context = new CandidateCardAnalyzer.Context();
+    context.asOf = asOf();
+    context.fileName = (String) cv(key).get('file');
+    context.textSource = (String) cv(key).get('textSource');
+    context.extractionVersion = 'fixture';
+    return new CandidateCardAnalyzer(
+        SkillNormalizer.get(),
+        CvAgentSettings.get()
+      )
+      .analyze(extraction(key), new CvText(text(key)), context);
+  }
+
+  /**
+   * @param name demo opening title (from scripts/apex/seed-demo.apex)
+   * @return its criteria
+   */
+  public static RoleCriteria opening(String name) {
+    for (Object item : (List<Object>) data().get('openings')) {
+      Map<String, Object> opening = (Map<String, Object>) item;
+      if (opening.get('name') == name) {
+        RoleCriteria criteria = new RoleCriteria();
+        criteria.roleTitle = name;
+        criteria.mustHaves = RoleCriteria.parseList(
+          (String) opening.get('mustHaves')
+        );
+        criteria.niceToHaves = RoleCriteria.parseList(
+          (String) opening.get('niceToHaves')
+        );
+        criteria.minYears = opening.get('minYears') == null
+          ? null
+          : Decimal.valueOf(String.valueOf(opening.get('minYears')));
+        criteria.educationLevel = (String) opening.get('educationLevel');
+        criteria.additionalCriteria = (String) opening.get(
+          'additionalCriteria'
+        );
+        return criteria;
+      }
+    }
+    throw new IllegalArgumentException('Unknown fixture opening: ' + name);
+  }
+
+  public static Map<String, Object> evaluations() {
+    return (Map<String, Object>) data().get('evaluations');
+  }
+
+  /**
+   * Well-formed record ids for tests that need no DML.
+   * @param type object type
+   * @param n sequence number
+   * @return an id such as a01000000000001AAA
+   */
+  public static Id fakeId(SObjectType type, Integer n) {
+    String num = String.valueOf(n);
+    return Id.valueOf(
+      type.getDescribe().getKeyPrefix() + '0'.repeat(12 - num.length()) + num
+    );
+  }
+
+  /**
+   * Scoring inputs for every fixture CV, with ids in fixture order.
+   */
+  public class Pool implements ScoringEngine.CvTextSource {
+    public List<ScoringEngine.CandidateInput> inputs = new List<ScoringEngine.CandidateInput>();
+    public Map<Id, String> keyById = new Map<Id, String>();
+    public Integer loads = 0;
+
+    public Pool(List<String> keys) {
+      Integer n = 0;
+      for (String key : keys) {
+        Id candidateId = fakeId(Candidate__c.SObjectType, ++n);
+        keyById.put(candidateId, key);
+        inputs.add(
+          new ScoringEngine.CandidateInput(candidateId, name(key), analyze(key))
+        );
+      }
+    }
+
+    public CvText load(Id candidateId) {
+      loads++;
+      return keyById.containsKey(candidateId)
+        ? new CvText(text(keyById.get(candidateId)))
+        : null;
+    }
+
+    public List<EvaluationResult> evaluate(RoleCriteria criteria) {
+      return new ScoringEngine(
+          CvAgentSettings.get(),
+          SkillNormalizer.get(),
+          this
+        )
+        .evaluate(criteria, inputs);
+    }
+  }
+
+  /**
+   * In-memory CV text source for unit tests.
+   */
+  public class TextSource implements ScoringEngine.CvTextSource {
+    public Map<Id, String> texts = new Map<Id, String>();
+    public Integer loads = 0;
+
+    public CvText load(Id candidateId) {
+      loads++;
+      return texts.containsKey(candidateId)
+        ? new CvText(texts.get(candidateId))
+        : null;
+    }
+  }
+}
