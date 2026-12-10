@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CompactLayout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Candidate_Skill_Compact</fullName>
+    <fields>Name</fields>
+    <fields>Candidate__c</fields>
+    <fields>Evidence_Strength__c</fields>
+    <fields>Evidence_Verified__c</fields>
+    <label>Candidate Skill Compact</label>
+</CompactLayout>

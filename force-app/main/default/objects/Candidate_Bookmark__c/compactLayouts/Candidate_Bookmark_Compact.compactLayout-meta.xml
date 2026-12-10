@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CompactLayout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Candidate_Bookmark_Compact</fullName>
+    <fields>Name</fields>
+    <fields>Candidate__c</fields>
+    <fields>Role_Evaluated_For__c</fields>
+    <fields>Score__c</fields>
+    <fields>Fit_Tier__c</fields>
+    <fields>Status__c</fields>
+    <fields>OwnerId</fields>
+    <label>Candidate Bookmark Compact</label>
+</CompactLayout>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weights_Must_Sum_To_100</fullName>
+    <active>true</active>
+    <description>The four base weights must add up to 100.</description>
+    <errorConditionFormula
+  >Weight_Must_Have__c + Weight_Experience__c + Weight_Nice_To_Have__c + Weight_Education__c &lt;&gt; 100</errorConditionFormula>
+    <errorMessage>The four weights must add up to 100.</errorMessage>
+</ValidationRule>

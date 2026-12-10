@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nice_To_Have_Skills__c</fullName>
+    <description>Optional skills, one per line (15% base weight).</description>
+    <inlineHelpText>One skill per line.</inlineHelpText>
+    <label>Nice-to-Have Skills</label>
+    <length>5000</length>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

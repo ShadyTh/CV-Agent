@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Canonical_Skill__c</fullName>
+    <description>Name the alias maps to.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Canonical Skill</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Chain_Budget_Within_Limit</fullName>
+    <active>true</active>
+    <description
+  >Developer Edition limits Queueable chain depth to 5 including the first job, so the budget must be 1-4.</description>
+    <errorConditionFormula
+  >OR(Chain_Budget__c &lt; 1, Chain_Budget__c &gt; 4)</errorConditionFormula>
+    <errorMessage
+  >Chain budget must be between 1 and 4 (Developer Edition chain depth limit is 5).</errorMessage>
+</ValidationRule>

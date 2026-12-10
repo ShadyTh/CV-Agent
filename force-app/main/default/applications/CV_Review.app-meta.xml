@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <brand>
+        <headerColor>#0B5CAB</headerColor>
+        <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
+    </brand>
+    <description
+  >Upload CVs, review Candidate Cards, compare candidates for an opening and bookmark the ones to move forward. The CV Review Agent is available from the Agentforce panel.</description>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
+    <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
+    <label>CV Review</label>
+    <navType>Standard</navType>
+    <tabs>standard-home</tabs>
+    <tabs>Job_Opening__c</tabs>
+    <tabs>Candidate__c</tabs>
+    <tabs>Candidate_Bookmark__c</tabs>
+    <tabs>Candidate_Evaluation__c</tabs>
+    <tabs>Agent_Audit_Log__c</tabs>
+    <tabs>standard-report</tabs>
+    <uiType>Lightning</uiType>
+</CustomApplication>

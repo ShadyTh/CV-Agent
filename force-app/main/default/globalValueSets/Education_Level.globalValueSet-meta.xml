@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>High School</fullName>
+        <default>false</default>
+        <label>High School</label>
+    </customValue>
+    <customValue>
+        <fullName>Associate</fullName>
+        <default>false</default>
+        <label>Associate</label>
+    </customValue>
+    <customValue>
+        <fullName>Bachelor</fullName>
+        <default>false</default>
+        <label>Bachelor</label>
+    </customValue>
+    <customValue>
+        <fullName>Master</fullName>
+        <default>false</default>
+        <label>Master</label>
+    </customValue>
+    <customValue>
+        <fullName>Doctorate</fullName>
+        <default>false</default>
+        <label>Doctorate</label>
+    </customValue>
+    <description
+  >Ordered ladder (lowest to highest) used to match a candidate's highest degree against an opening's requirement.</description>
+    <masterLabel>Education Level</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>

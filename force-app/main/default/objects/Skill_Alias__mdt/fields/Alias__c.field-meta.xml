@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Alias__c</fullName>
+    <description
+  >Synonym as it may appear in a CV or an opening. Matched case-insensitively.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Alias</label>
+    <length>100</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

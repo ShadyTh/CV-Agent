@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Highest_Education_Level__c</fullName>
+    <description
+  >Highest degree level found in the CV. Blank when no education is stated.</description>
+    <label>Highest Education Level</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>Education_Level</valueSetName>
+    </valueSet>
+</CustomField>

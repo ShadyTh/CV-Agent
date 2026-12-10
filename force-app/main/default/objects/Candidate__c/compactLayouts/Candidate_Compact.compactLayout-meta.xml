@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CompactLayout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Candidate_Compact</fullName>
+    <fields>Name</fields>
+    <fields>Job_Opening__c</fields>
+    <fields>Processing_Status__c</fields>
+    <fields>Data_Confidence__c</fields>
+    <fields>Total_Experience_Years__c</fields>
+    <fields>Highest_Education_Level__c</fields>
+    <fields>Top_Skills__c</fields>
+    <label>Candidate Compact</label>
+</CompactLayout>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thresholds_In_Range</fullName>
+    <active>true</active>
+    <description
+  >Tier thresholds must be within 0-100 and Moderate must be below Strong.</description>
+    <errorConditionFormula
+  >OR(Moderate_Threshold__c &lt; 0, Strong_Threshold__c &gt; 100, Moderate_Threshold__c &gt;= Strong_Threshold__c)</errorConditionFormula>
+    <errorMessage
+  >Thresholds must be between 0 and 100, and Moderate must be below Strong.</errorMessage>
+</ValidationRule>

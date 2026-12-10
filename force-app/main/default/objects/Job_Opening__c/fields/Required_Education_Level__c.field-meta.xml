@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Required_Education_Level__c</fullName>
+    <description
+  >Minimum degree level. Blank means no education requirement.</description>
+    <inlineHelpText>Leave blank when no degree is required.</inlineHelpText>
+    <label>Required Education Level</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>Education_Level</valueSetName>
+    </valueSet>
+</CustomField>

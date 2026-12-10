@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Credits_Between_0_And_1</fullName>
+    <active>true</active>
+    <description>Partial-credit factors are fractions.</description>
+    <errorConditionFormula
+  >OR(Listed_Only_Credit__c &lt; 0, Listed_Only_Credit__c &gt; 1, Text_Search_Credit__c &lt; 0, Text_Search_Credit__c &gt; 1)</errorConditionFormula>
+    <errorMessage>Credits must be between 0 and 1.</errorMessage>
+</ValidationRule>

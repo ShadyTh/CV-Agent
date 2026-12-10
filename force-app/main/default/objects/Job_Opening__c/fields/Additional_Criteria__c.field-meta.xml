@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Additional_Criteria__c</fullName>
+    <description
+  >Free-text requirements that do not map to skills, years or education. Reported as 'not assessed' by the deterministic rubric.</description>
+    <inlineHelpText
+  >Shown as 'not assessed' in evaluations; validate these in interview.</inlineHelpText>
+    <label>Additional Criteria</label>
+    <length>5000</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

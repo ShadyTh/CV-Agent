@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Min_Years_Experience__c</fullName>
+    <description
+  >Minimum years of relevant experience: time in roles that used a must-have skill, overlaps counted once.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >Relevant years, not total career length. Leave blank when there is no minimum.</inlineHelpText>
+    <label>Minimum Years of Experience</label>
+    <precision>4</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+</CustomField>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Snapshot_Is_Immutable</fullName>
+    <active>true</active>
+    <description
+  >The snapshot records what the recruiter saw when bookmarking; only notes and status may change afterwards.</description>
+    <errorConditionFormula>AND(
+    NOT(ISNEW()),
+    OR(
+        ISCHANGED(Candidate__c),
+        ISCHANGED(Evaluation__c),
+        ISCHANGED(Job_Opening__c),
+        ISCHANGED(Role_Evaluated_For__c),
+        ISCHANGED(Comparison_Id__c),
+        ISCHANGED(Candidate_Overview__c),
+        ISCHANGED(Score__c),
+        ISCHANGED(Rank__c),
+        ISCHANGED(Fit_Tier__c),
+        ISCHANGED(Evaluation_Reasoning__c),
+        ISCHANGED(Rubric_Version__c),
+        ISCHANGED(Source__c),
+        ISCHANGED(Unique_Key__c)
+    )
+)</errorConditionFormula>
+    <errorMessage
+  >A bookmark's snapshot can't be changed. Edit the notes or status, or bookmark a newer evaluation.</errorMessage>
+</ValidationRule>

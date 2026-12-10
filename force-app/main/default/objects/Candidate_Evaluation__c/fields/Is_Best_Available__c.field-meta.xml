@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Best_Available__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description
+  >True on the top-ranked candidate when nobody reached the Strong tier.</description>
+    <inlineHelpText
+  >Set when no candidate is a strong match: this is the best available option, with gaps to validate.</inlineHelpText>
+    <label>Best Available</label>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>
