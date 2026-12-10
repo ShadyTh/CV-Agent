@@ -16,14 +16,15 @@ An Agentforce employee agent, backed by Apex and Lightning Web Components, that 
 2. [Data model and Candidate Card design](#data-model-and-candidate-card-design)
 3. [Search, answers, evaluation and bookmarks](#search-answers-evaluation-and-bookmarks)
 4. [The agent](#the-agent)
-5. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
-6. [Assumptions](#assumptions)
-7. [Known limitations](#known-limitations)
-8. [Testing approach](#testing-approach)
-9. [Platform findings](#platform-findings)
-10. [Setup and deployment](#setup-and-deployment)
-11. [Demo](#demo)
-12. [What I would improve with more time](#what-i-would-improve-with-more-time)
+5. [User interface and accessibility](#user-interface-and-accessibility)
+6. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
+7. [Assumptions](#assumptions)
+8. [Known limitations](#known-limitations)
+9. [Testing approach](#testing-approach)
+10. [Platform findings](#platform-findings)
+11. [Setup and deployment](#setup-and-deployment)
+12. [Demo](#demo)
+13. [What I would improve with more time](#what-i-would-improve-with-more-time)
 
 ## Architecture overview
 
@@ -244,6 +245,37 @@ Scripted conversations against live actions changed the script and two actions:
   opening only to tell apart candidates who share a name.
 - Given a role name, it asked "which opening?"; it now passes the name and lets Apex match it or ask back.
 
+## User interface and accessibility
+
+The `CV Review` app has tabs for openings, candidates, evaluations, bookmarks, the audit log (admins) and reports.
+
+| Where            | What                                                                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job Opening page | `cvIntake`: upload CVs, see each file's outcome, follow processing in a status table, process a failed CV again. Related: candidates, bookmarks and evaluations (newest first), files. |
+| Candidate page   | `candidateCard` in the first tab, record details in the second. Related: skills with their evidence, evaluations and bookmarks (newest first), field history.                          |
+| List views       | Candidates: all, mine, needs attention (Needs Review or Failed, with the reason). Openings: all, open. Evaluations: all, top-ranked per comparison. Bookmarks: active, archived, mine. |
+| Report           | `Active Bookmarks by Role` (custom report type `Candidate Bookmarks`), grouped by the role evaluated for, highest score first.                                                         |
+
+- Bookmarks are grouped by role, not by opening, because an evaluation against ad-hoc criteria has no opening. List
+  views can't group or sort in metadata, so this is a report.
+- Both components poll Apex while CVs are processing (3 s, backing off to 15 s, at most 120 polls) and stop polling
+  when they leave the page.
+
+Accessibility (WCAG 2.1 AA, checked by review and asserted in the Jest tests):
+
+- **Announcements without noise.** In CV intake only the status line ("2 of 5 CVs still processing…") and the upload
+  results are live regions; the table re-renders on every poll without being read out. The Candidate Card announces
+  "Processing finished: Ready." when a poll sees the job end. Live regions are rendered before their content changes,
+  because screen readers ignore a live region that arrives together with its text.
+- **Disclosures.** The legend and CV-text toggles are native buttons with `aria-expanded` and `aria-controls`.
+- **References that work without sight.** The CV text is a keyboard-focusable scroll region, and each line is read
+  as "Line 12: …", matching the line references on the card.
+- **Labels stay with values.** Profile fields are a description list; a status badge is read as "Utrecht,
+  Unverified", not run into the value; notes such as "Does not look like an email address" are visible text, not
+  hover-only tooltips; unverified skills say "(unverified)" as well as being struck through; every icon has
+  alternative text and errors use `role="alert"`.
+- **Contrast.** The line numbers moved from 4.2:1 to 6:1 on their grey background.
+
 ## Key design decisions and trade-offs
 
 _TODO_
@@ -276,6 +308,9 @@ _TODO_
 - **The agent words the summaries itself.** The facts come from the actions, but layout and phrasing vary, and the
   Trust Layer replaces URLs in action output with `URL_Redacted` (see platform findings).
 - **No CV upload in chat.** CVs are uploaded on the opening's page; the agent processes them.
+- **Accessibility was not tested with assistive technology.** The checks are code review and Jest assertions, with
+  no automated axe run (`@sa11y/jest` would add a dependency) and no screen-reader session. The evidence quote on a
+  skill chip is still a hover tooltip; the same text is in the numbered CV text.
 
 _More limitations are added as the remaining phases land._
 
@@ -310,7 +345,13 @@ _More limitations are added as the remaining phases land._
   subagent; its reply still passed.
 - **Scripted conversations** through `sf agent preview` against live actions, reading the planner trace (subagent,
   action inputs and outputs) of every turn. This is how the agent's instructions were tuned (see the agent section).
-- **LWC Jest** covers the Candidate Card view model (statuses, unverified values, skill groups, issue order).
+- **LWC Jest** (24 tests) covers the Candidate Card view model (statuses, unverified values, skill groups, issue
+  order) and both components with mocked Apex. CV intake: the status table, each file's outcome (including an
+  unknown one), refused ingestion, the "nothing new" toast, polling that backs off and stops when CVs finish or the
+  component is removed, retry and refused retry, and navigation to a candidate. Candidate Card: badges, issue order,
+  labelled profile values and visible notes, disclosures and their `aria-expanded` state, the focusable CV text,
+  unreadable card JSON, a failed CV, polling and the "finished" announcement, opening the original file, and retry.
+  `jest-mocks/lightning/navigation.js` records navigation requests (the default stub ignores them).
 - **Org golden check.** `scripts/load-sample-cvs.py` uploads the sample CVs (including the `.doc` and the duplicate)
   through the same service as the UI; `scripts/golden-check.py` compares the resulting cards with
   `data/sample-cvs/expected/` (93 assertions, all passing with prompt version 3).

@@ -6,7 +6,7 @@
 const STATUS = {
   EXTRACTED: { label: "Stated", badge: "" },
   INFERRED: { label: "Inferred", badge: "slds-badge_lightest" },
-  MISSING: { label: "Not in CV", badge: "slds-theme_warning" },
+  MISSING: { label: "Not stated", badge: "slds-theme_warning" },
   CONFLICTING: { label: "Conflicting", badge: "slds-theme_error" }
 };
 
@@ -61,7 +61,11 @@ export const LEGEND = [
     label: "Inferred",
     text: "derived from imprecise data, e.g. year-only dates"
   },
-  { key: "missing", label: "Not in CV", text: "the CV does not state it" },
+  {
+    key: "missing",
+    label: "Not stated",
+    text: "the CV does not give it; nothing is guessed"
+  },
   {
     key: "conflicting",
     label: "Conflicting",
@@ -169,7 +173,8 @@ function field(label, value) {
       label: "Unverified",
       className: "ref slds-badge slds-theme_warning"
     };
-  } else if (v.status && v.status !== "EXTRACTED") {
+  } else if (v.status && v.status !== "EXTRACTED" && v.status !== "MISSING") {
+    // A missing value already reads "Not stated in the CV"; a badge would repeat it.
     badge = {
       label: status.label,
       className: `ref slds-badge ${status.badge}`

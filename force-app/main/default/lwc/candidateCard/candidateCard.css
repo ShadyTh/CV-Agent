@@ -15,8 +15,13 @@
   flex: 0 0 8.5rem;
 }
 
+dl {
+  margin: 0;
+}
+
 .field-value {
   flex: 1 1 auto;
+  margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -68,10 +73,20 @@
   width: 2.5rem;
   margin-right: 0.5rem;
   text-align: right;
-  color: var(--slds-g-color-neutral-base-50, #747474);
+  /* neutral-base-40: 6:1 on the grey background (base-50 was 4.2:1, below WCAG AA for small text). */
+  color: var(--slds-g-color-neutral-base-40, #5c5c5c);
   user-select: none;
 }
 
 .ref {
   margin-left: 0.25rem;
+}
+
+.note {
+  display: block;
+}
+
+.cv-text:focus-visible {
+  outline: 2px solid var(--slds-g-color-brand-base-50, #0176d3);
+  outline-offset: 2px;
 }

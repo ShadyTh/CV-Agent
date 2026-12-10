@@ -57,6 +57,7 @@ export default class CvIntake extends NavigationMixin(LightningElement) {
   outcomes = [];
   error;
   busy = false;
+  loaded = false;
 
   pollTimer;
   pollDelay = FIRST_DELAY_MS;
@@ -135,6 +136,8 @@ export default class CvIntake extends NavigationMixin(LightningElement) {
     } catch (e) {
       this.error = messageOf(e);
       this.stopPolling();
+    } finally {
+      this.loaded = true;
     }
   }
 
@@ -208,11 +211,22 @@ export default class CvIntake extends NavigationMixin(LightningElement) {
   }
 
   get progressLabel() {
+    if (!this.loaded) {
+      return "";
+    }
+    const total = this.rows.length;
+    if (total === 0) {
+      return "No CVs uploaded for this opening yet.";
+    }
     const pending = this.pendingCount;
     return pending
-      ? `${pending} of ${this.rows.length} CVs still processing…`
-      : `${this.rows.length} CVs`;
+      ? `${pending} of ${cvs(total)} still processing…`
+      : `${cvs(total)}, none still processing.`;
   }
+}
+
+function cvs(count) {
+  return `${count} ${count === 1 ? "CV" : "CVs"}`;
 }
 
 function messageOf(error) {

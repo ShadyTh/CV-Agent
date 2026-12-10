@@ -199,7 +199,10 @@
         <fields>Fit_Tier__c</fields>
         <fields>Rank__c</fields>
         <fields>Coverage_Pct__c</fields>
+        <fields>CREATED_DATE</fields>
         <relatedList>Candidate_Evaluation__c.Candidate__c</relatedList>
+        <sortField>CREATED_DATE</sortField>
+        <sortOrder>Desc</sortOrder>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
@@ -207,7 +210,10 @@
         <fields>Score__c</fields>
         <fields>Status__c</fields>
         <fields>OWNER.ALIAS</fields>
+        <fields>CREATED_DATE</fields>
         <relatedList>Candidate_Bookmark__c.Candidate__c</relatedList>
+        <sortField>CREATED_DATE</sortField>
+        <sortOrder>Desc</sortOrder>
     </relatedLists>
     <relatedLists>
         <relatedList>RelatedEntityHistoryList</relatedList>

@@ -20,6 +20,8 @@
     </div>
 
     <div class="slds-p-horizontal_medium slds-is-relative">
+      <!-- Always rendered, so the change from "being read" to the finished card is announced. -->
+      <p class="slds-assistive-text" role="status">{announcement}</p>
       <template lwc:if={loading}>
         <lightning-spinner
           alternative-text="Loading the Candidate Card"
@@ -156,43 +158,49 @@
             >
               Profile
             </h3>
-            <template for:each={view.profile} for:item="item">
-              <div key={item.key} class="field-row">
-                <span class="field-label slds-text-color_weak"
-                  >{item.label}</span
-                >
-                <span class="field-value">
-                  <template lwc:if={item.missing}>
-                    <span class="slds-text-color_weak">{item.value}</span>
-                  </template>
-                  <template lwc:else>
-                    <span title={item.tooltip}>{item.value}</span>
-                  </template>
-                  <template lwc:if={item.verified}>
-                    <lightning-icon
-                      class="slds-m-left_xx-small"
-                      icon-name="utility:check"
-                      size="xx-small"
-                      alternative-text={item.tooltip}
-                      title={item.tooltip}
-                    ></lightning-icon>
-                  </template>
-                  <template lwc:if={item.badge}>
-                    <span class={item.badge.className} title={item.note}
-                      >{item.badge.label}</span
-                    >
-                  </template>
-                </span>
-              </div>
-            </template>
-            <template for:each={view.links} for:item="link">
-              <div key={link.key} class="field-row">
-                <span class="field-label slds-text-color_weak">Link</span>
-                <span class="field-value" title={link.tooltip}
-                  >{link.value}</span
-                >
-              </div>
-            </template>
+            <!-- Badges start with a hidden ", " so screen readers do not run a value into its label. -->
+            <dl>
+              <template for:each={view.profile} for:item="item">
+                <div key={item.key} class="field-row">
+                  <dt class="field-label slds-text-color_weak">{item.label}</dt>
+                  <dd class="field-value">
+                    <template lwc:if={item.missing}>
+                      <span class="slds-text-color_weak">{item.value}</span>
+                    </template>
+                    <template lwc:else>
+                      <span title={item.tooltip}>{item.value}</span>
+                    </template>
+                    <template lwc:if={item.verified}>
+                      <lightning-icon
+                        class="slds-m-left_xx-small"
+                        icon-name="utility:check"
+                        size="xx-small"
+                        alternative-text={item.tooltip}
+                        title={item.tooltip}
+                      ></lightning-icon>
+                    </template>
+                    <template lwc:if={item.badge}>
+                      <span class={item.badge.className}
+                        ><span class="slds-assistive-text">,&nbsp;</span
+                        >{item.badge.label}</span
+                      >
+                    </template>
+                    <template lwc:if={item.note}>
+                      <span
+                        class="note slds-text-body_small slds-text-color_weak"
+                        >{item.note}</span
+                      >
+                    </template>
+                  </dd>
+                </div>
+              </template>
+              <template for:each={view.links} for:item="link">
+                <div key={link.key} class="field-row">
+                  <dt class="field-label slds-text-color_weak">Link</dt>
+                  <dd class="field-value" title={link.tooltip}>{link.value}</dd>
+                </div>
+              </template>
+            </dl>
             <template lwc:if={view.summary}>
               <div class="slds-m-top_small">
                 <span class="slds-badge slds-badge_lightest"
@@ -217,6 +225,7 @@
               <strong>{view.experience.computed}</strong>
               <template lwc:if={view.experience.badge}>
                 <span class={view.experience.badge.className}
+                  ><span class="slds-assistive-text">,&nbsp;</span
                   >{view.experience.badge.label}</span
                 >
               </template>
@@ -237,6 +246,7 @@
                     <template lwc:if={role.company}> · {role.company}</template>
                     <template lwc:if={role.unverified}>
                       <span class="ref slds-badge slds-theme_warning"
+                        ><span class="slds-assistive-text">,&nbsp;</span
                         >Unverified</span
                       >
                     </template>
@@ -247,12 +257,14 @@
                       <span
                         class="ref slds-badge slds-badge_lightest"
                         title="Year-only dates: months were inferred"
+                        ><span class="slds-assistive-text">,&nbsp;</span
                         >Inferred months</span
                       >
                     </template>
                     <template lwc:if={role.unknown}>
                       <span class="ref slds-badge slds-theme_warning"
-                        >Dates unreadable</span
+                        ><span class="slds-assistive-text">,&nbsp;</span>Dates
+                        unreadable</span
                       >
                     </template>
                     <span class="ref slds-text-color_weak">{role.lines}</span>
@@ -363,13 +375,16 @@
           </section>
 
           <div class="slds-m-bottom_small">
-            <lightning-button
-              variant="base"
-              label={legendToggleLabel}
+            <button
+              class="slds-button legend-toggle"
+              aria-expanded={legendExpanded}
+              aria-controls="legend"
               onclick={toggleLegend}
-            ></lightning-button>
+            >
+              {legendToggleLabel}
+            </button>
             <template lwc:if={showLegend}>
-              <dl class="slds-m-top_x-small">
+              <dl id="legend" class="slds-m-top_x-small">
                 <template for:each={legend} for:item="entry">
                   <div key={entry.key} class="field-row">
                     <dt class="field-label"><strong>{entry.label}</strong></dt>
@@ -383,20 +398,32 @@
 
         <template lwc:if={hasLines}>
           <div class="slds-m-bottom_small">
-            <lightning-button
-              variant="base"
-              label={textToggleLabel}
+            <button
+              class="slds-button text-toggle"
+              aria-expanded={textExpanded}
+              aria-controls="cv-text"
               onclick={toggleText}
-            ></lightning-button>
+            >
+              {textToggleLabel}
+            </button>
             <template lwc:if={showText}>
               <p class="slds-text-body_small slds-text-color_weak">
                 The text the AI read. Line numbers match the references above.
               </p>
-              <ol class="cv-text" aria-label="CV text with line numbers">
+              <!-- Scrollable, so it must be reachable with the keyboard. -->
+              <ol
+                id="cv-text"
+                class="cv-text"
+                aria-label="CV text with line numbers"
+                tabindex="0"
+              >
                 <template for:each={lines} for:item="line">
                   <li key={line.key}>
-                    <span class="line-number" aria-hidden="true"
-                      >{line.number}</span
+                    <span class="line-number"
+                      ><span class="slds-assistive-text">Line </span
+                      >{line.number}<span class="slds-assistive-text"
+                        >:&nbsp;</span
+                      ></span
                     >{line.text}
                   </li>
                 </template>

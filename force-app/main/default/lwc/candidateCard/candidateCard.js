@@ -34,6 +34,7 @@ export default class CandidateCard extends NavigationMixin(LightningElement) {
   showText = false;
   showLegend = false;
   legend = LEGEND;
+  announcement = "";
 
   pollTimer;
   pollDelay = FIRST_DELAY_MS;
@@ -50,7 +51,11 @@ export default class CandidateCard extends NavigationMixin(LightningElement) {
   async load() {
     try {
       const data = await getCard({ candidateId: this.recordId });
+      const wasPending = this.isPending;
       this.data = data;
+      if (wasPending && !PENDING.has(data.status)) {
+        this.announcement = `Processing finished: ${data.status}.`;
+      }
       this.error = undefined;
       this.buildCard();
       if (PENDING.has(data.status)) {
@@ -103,6 +108,7 @@ export default class CandidateCard extends NavigationMixin(LightningElement) {
 
   async handleRetry() {
     this.retrying = true;
+    this.announcement = "";
     try {
       await retry({ candidateId: this.recordId });
       this.polls = 0;
@@ -185,6 +191,14 @@ export default class CandidateCard extends NavigationMixin(LightningElement) {
     return this.showText
       ? "Hide CV text"
       : `Show CV text (${this.lines.length} lines)`;
+  }
+
+  get textExpanded() {
+    return String(this.showText);
+  }
+
+  get legendExpanded() {
+    return String(this.showLegend);
   }
 
   get legendToggleLabel() {

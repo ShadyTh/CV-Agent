@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Candidate_Bookmark__c$Candidate__c</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$Job_Opening__c</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$Score__c</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$Fit_Tier__c</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$Rank__c</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$Owner</field>
+    </columns>
+    <columns>
+        <field>Candidate_Bookmark__c$CreatedDate</field>
+    </columns>
+    <description
+  >Active bookmarks grouped by the role the candidate was evaluated for (an opening or ad-hoc criteria), highest score first.</description>
+    <filter>
+        <criteriaItems>
+            <column>Candidate_Bookmark__c$Status__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>true</isUnlocked>
+            <operator>equals</operator>
+            <value>Active</value>
+        </criteriaItems>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Candidate_Bookmark__c$Role_Evaluated_For__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Active Bookmarks by Role</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>Candidate_Bookmarks__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Candidate_Bookmark__c$Score__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>Candidate_Bookmark__c$CreatedDate</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

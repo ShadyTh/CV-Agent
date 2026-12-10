@@ -112,7 +112,22 @@
         <fields>Score__c</fields>
         <fields>Fit_Tier__c</fields>
         <fields>Status__c</fields>
+        <fields>CREATED_DATE</fields>
         <relatedList>Candidate_Bookmark__c.Job_Opening__c</relatedList>
+        <sortField>CREATED_DATE</sortField>
+        <sortOrder>Desc</sortOrder>
+    </relatedLists>
+    <relatedLists>
+        <fields>NAME</fields>
+        <fields>Candidate__c</fields>
+        <fields>Rank__c</fields>
+        <fields>Overall_Score__c</fields>
+        <fields>Fit_Tier__c</fields>
+        <fields>Coverage_Pct__c</fields>
+        <fields>CREATED_DATE</fields>
+        <relatedList>Candidate_Evaluation__c.Job_Opening__c</relatedList>
+        <sortField>CREATED_DATE</sortField>
+        <sortOrder>Desc</sortOrder>
     </relatedLists>
     <relatedLists>
         <relatedList>RelatedFileList</relatedList>

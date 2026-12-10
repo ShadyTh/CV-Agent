@@ -47,31 +47,36 @@
         </div>
       </template>
 
-      <template lwc:if={hasOutcomes}>
-        <ul class="slds-m-top_small" aria-label="Upload results">
-          <template for:each={outcomes} for:item="outcome">
-            <li key={outcome.key} class="outcome">
-              <lightning-icon
-                icon-name={outcome.icon}
-                variant={outcome.variant}
-                size="x-small"
-                alternative-text={outcome.label}
-              ></lightning-icon>
-              <span class="slds-m-left_x-small"
-                ><strong>{outcome.fileName}</strong>: {outcome.message}</span
-              >
-            </li>
-          </template>
-        </ul>
-      </template>
+      <!-- Always rendered, so screen readers announce the results when they appear. -->
+      <div aria-live="polite">
+        <template lwc:if={hasOutcomes}>
+          <ul class="slds-m-top_small" aria-label="Upload results">
+            <template for:each={outcomes} for:item="outcome">
+              <li key={outcome.key} class="outcome">
+                <lightning-icon
+                  icon-name={outcome.icon}
+                  variant={outcome.variant}
+                  size="x-small"
+                  alternative-text={outcome.label}
+                ></lightning-icon>
+                <span class="slds-m-left_x-small"
+                  ><strong>{outcome.fileName}</strong>: {outcome.message}</span
+                >
+              </li>
+            </template>
+          </ul>
+        </template>
+      </div>
 
-      <div class="slds-m-top_medium" aria-live="polite">
+      <div class="slds-m-top_medium">
+        <!-- Only this line is a live region: re-rendering the table on every poll must not be read out. -->
+        <p
+          class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small"
+          role="status"
+        >
+          {progressLabel}
+        </p>
         <template lwc:if={hasRows}>
-          <p
-            class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small"
-          >
-            {progressLabel}
-          </p>
           <table
             class="slds-table slds-table_bordered slds-table_cell-buffer slds-table_striped"
             aria-label="CVs for this opening"
@@ -139,11 +144,6 @@
               </template>
             </tbody>
           </table>
-        </template>
-        <template lwc:else>
-          <p class="slds-text-color_weak">
-            No CVs uploaded for this opening yet.
-          </p>
         </template>
       </div>
     </div>
