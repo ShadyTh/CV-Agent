@@ -49,7 +49,9 @@ status stay editable.
 because recruiters hand candidates to interviewers; edits are limited to the record owner. Recruiters can correct a
 candidate's contact details (history-tracked, never used in scoring) but can't edit anything that is scored or
 snapshotted: only the ingestion, evaluation and bookmark services write those fields, after their own access checks.
-Bookmarks can be archived, not deleted. The audit log is visible only with `CV_Agent_Audit_Viewer`.
+A recruiter can delete a candidate they uploaded (say, a CV sent to the wrong opening) unless someone has bookmarked
+it. Bookmarks can be archived, not deleted, and a validation rule checks that a bookmark's candidate and opening match
+its evaluation. Audit log entries are append-only and visible only with `CV_Agent_Audit_Viewer`.
 
 _TODO_ — Candidate Card JSON schema and data-quality rules.
 
@@ -86,6 +88,8 @@ Things learned while building on the org (Agentforce Developer Edition, Winter '
 - **Published template versions are immutable.** Deploying changed content under the same `versionIdentifier`
   succeeds but changes nothing. Each prompt change bumps the suffix (`…=_2`, `_3`) in both `versionIdentifier` and
   `activeVersionIdentifier`. Without `activeVersionIdentifier` the call fails with "No active template version".
+  Identifiers are chosen by the deployer but must look like `<base64 of 32 bytes>_<n>` (a readable id is rejected);
+  a random well-formed id deployed and activated in one step, so the committed template also deploys to a new org.
 - **Latency and limits:** 5–12 s per one-page PDF. The call doesn't count as a callout (`Limits.getCallouts()` stays 0) and works after uncommitted DML, so one Queueable execution can transcribe, save, extract and save. Two calls in
   one Queueable took about 14 s and used about 1.3 s of CPU.
 - **Contact details come back unmasked** with the org's default Einstein Trust Layer settings, so extraction sees
@@ -127,7 +131,8 @@ Deploy and configure (replace `<org>` with your org alias):
 sf project deploy start --source-dir force-app --target-org <org>
 
 # Recruiter access: the app's permission set, Agentforce agent access, and Prompt Template User
-# (ingestion jobs run as the recruiter and call prompt templates).
+# (ingestion jobs run as the recruiter and call prompt templates). The two standard permission sets
+# need the user to hold the matching Agentforce / Prompt Template permission set licences.
 sf org assign permset --name CV_Agent_Recruiter --name CopilotSalesforceUser \
   --name EinsteinGPTPromptTemplateUser --target-org <org>
 # Admins and auditors only

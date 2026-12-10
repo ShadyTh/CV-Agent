@@ -1,5 +1,7 @@
 {
   "file": "daniel-okafor.doc",
-  "processingStatus": ["Ready", "Needs Review"],
-  "notes": "Legacy binary .doc. Either processed via Prompt Builder file input (if the Phase 2 spike shows it is accepted) or Needs Review with an actionable 'convert to PDF/DOCX' message - never Failed and never silently empty."
+  "intakeOutcome": "REJECTED_UNSUPPORTED_FORMAT",
+  "candidateCreated": false,
+  "messageContains": "convert",
+  "notes": "Legacy binary .doc can't be parsed in Apex, and the Phase 2 spike showed Prompt Builder file inputs only see the file's record details for Word files. Intake rejects the file with an actionable 'convert to PDF or DOCX' message instead of creating an empty or failed candidate."
 }

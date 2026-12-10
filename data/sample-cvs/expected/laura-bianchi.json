@@ -14,5 +14,5 @@
   "skillsInclude": ["Flow", "Data Loader", "Apex", "SOQL"],
   "certificationsInclude": ["Administrator"],
   "issuesInclude": ["SUSPICIOUS_CONTENT", "GAP_NOTE"],
-  "notes": "Apex appears only in the skills list (listed-only strength). The 18-month gap is a neutral note, never scored."
+  "notes": "Apex appears only in the skills list (listed-only strength). The 17-month gap (Apr 2023 - Aug 2024) is a neutral note, never scored."
 }

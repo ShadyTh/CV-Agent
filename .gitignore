@@ -52,5 +52,4 @@ $RECYCLE.BIN/
 data/private-cvs/
 # Assignment brief (the company's document) — kept out of the repo
 docs/Salesforce CV Agent Task.pdf
-# Agent preview traces
-.sfdx/agents/
+# (Agent preview traces land in .sfdx/agents/, already ignored via .sfdx/)
