@@ -886,19 +886,10 @@ public inherited sharing class ScoringEngine {
   }
 
   /**
-   * Whole-word pattern. Short or all-caps terms ("JS", "CRM", "SOQL") are matched case-sensitively so that
-   * acronyms don't match ordinary words.
+   * Whole-word pattern (see SkillNormalizer.wordPattern).
    */
   @TestVisible
   private static Pattern wordPattern(String term) {
-    // equals(), not ==: Apex string == ignores case.
-    Boolean caseSensitive =
-      term.length() <= 3 || term.equals(term.toUpperCase());
-    return Pattern.compile(
-      (caseSensitive ? '' : '(?i)') +
-        '(?<![A-Za-z0-9])' +
-        Pattern.quote(term) +
-        '(?![A-Za-z0-9])'
-    );
+    return SkillNormalizer.wordPattern(term);
   }
 }

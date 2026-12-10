@@ -26,8 +26,8 @@ below into the `CvAgentTestFixtures` static resource used by the Apex tests.
 ## Golden expectations (`expected/`)
 
 One JSON file per CV describes what a correct Candidate Card must contain; `expected/evaluations.json` describes the
-expected ranking per demo opening. They are checked against the records in the org after every prompt change (the
-check script arrives with the ingestion pipeline).
+expected ranking per demo opening. They are checked against the records in the org after every prompt change:
+`scripts/load-sample-cvs.py` uploads and processes the CVs, then `scripts/golden-check.py` compares the cards.
 
 Experience is counted in whole months, both ends inclusive (Jan 2023 – Dec 2023 = 12 months), with "Present" meaning
 December 2026. A year-only date is read as mid-year (start: July, end: June) and marks the value as inferred.

@@ -19,6 +19,9 @@ public inherited sharing class CandidateCardAnalyzer {
   private static final Pattern CLAIM_MINIMUM = Pattern.compile(
     '(?i)\\b(over|more than|at least|min(imum)?\\.?( of)?|nearly|almost)\\s+\\d'
   );
+  private static final Pattern BULLET = Pattern.compile(
+    '^\\s*([-–•*▪●◦]|\\d{1,2}[.)])\\s+'
+  );
   private static final Pattern EMAIL = Pattern.compile(
     '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'
   );
@@ -289,7 +292,40 @@ public inherited sharing class CandidateCardAnalyzer {
       }
       card.experience.add(analyzeRole(item, asOf));
     }
+    extendRoleRanges();
     flagOverlaps();
+  }
+
+  /**
+   * The LLM sometimes ends a role's range a line early. A role keeps the bullet points that follow its last line,
+   * and their wrapped continuation lines, up to the next role's first line. Headings and blank lines stop it.
+   */
+  private void extendRoleRanges() {
+    Set<Integer> roleStarts = new Set<Integer>();
+    for (CandidateCard.Role role : card.experience) {
+      roleStarts.add(role.lineStart);
+    }
+    for (CandidateCard.Role role : card.experience) {
+      if (role.verified != true || role.lineEnd == null) {
+        continue;
+      }
+      Integer next = role.lineEnd + 1;
+      while (
+        next <= text.lineCount() &&
+        !roleStarts.contains(next) &&
+        continuesRole(text.line(next))
+      ) {
+        role.lineEnd = next++;
+      }
+    }
+  }
+
+  private static Boolean continuesRole(String line) {
+    if (String.isBlank(line)) {
+      return false;
+    }
+    String first = line.trim().left(1);
+    return BULLET.matcher(line).find() || first.isAllLowerCase();
   }
 
   private CandidateCard.Role analyzeRole(
@@ -579,6 +615,7 @@ public inherited sharing class CandidateCardAnalyzer {
     }
     for (String key : order) {
       CandidateCard.Skill skill = byKey.get(key);
+      promoteIfUsedInRole(skill);
       card.skills.add(skill);
       recordVerification(
         skill.verified,
@@ -646,6 +683,56 @@ public inherited sharing class CandidateCardAnalyzer {
       skill.strength = CandidateCard.LISTED_ONLY;
     }
     return skill;
+  }
+
+  /**
+   * The LLM sometimes reports a skill only from the skills list although a role's description uses it too. Apex
+   * looks for the skill's name and aliases (whole words) in each verified role's lines; a hit makes the skill
+   * IN_ROLE with that line as its evidence. Only listed, verified skills are promoted, never learning ones, and
+   * lines flagged as text aimed at AI tools are skipped.
+   */
+  private void promoteIfUsedInRole(CandidateCard.Skill skill) {
+    if (skill.verified != true || skill.strength != CandidateCard.LISTED_ONLY) {
+      return;
+    }
+    List<Pattern> patterns = new List<Pattern>();
+    for (String term : normalizer.names(skill.name)) {
+      patterns.add(SkillNormalizer.wordPattern(term));
+    }
+    for (Integer i = 0; i < card.experience.size(); i++) {
+      Integer line = lineInRole(card.experience[i], patterns);
+      if (line == null) {
+        continue;
+      }
+      if (skill.strength != CandidateCard.IN_ROLE) {
+        skill.strength = CandidateCard.IN_ROLE;
+        skill.ref = line;
+        skill.quote = clip(text.line(line).trim(), MAX_QUOTE);
+      }
+      skill.roleIndexes.add(i);
+    }
+  }
+
+  private Integer lineInRole(CandidateCard.Role role, List<Pattern> patterns) {
+    if (
+      role.verified != true ||
+      role.lineStart == null ||
+      role.lineEnd == null
+    ) {
+      return null;
+    }
+    for (Integer line = role.lineStart; line <= role.lineEnd; line++) {
+      String content = text.line(line);
+      if (content == null || verifier.isIgnored(line)) {
+        continue;
+      }
+      for (Pattern p : patterns) {
+        if (p.matcher(content).find()) {
+          return line;
+        }
+      }
+    }
+    return null;
   }
 
   /** verified in a role > verified, listed only > learning > unverified */

@@ -1,0 +1,5 @@
+.outcome {
+  display: flex;
+  align-items: flex-start;
+  padding: 0.125rem 0;
+}

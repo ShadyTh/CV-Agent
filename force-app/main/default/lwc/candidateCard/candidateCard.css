@@ -1,0 +1,77 @@
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.field-row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.125rem 0;
+}
+
+.field-label {
+  flex: 0 0 8.5rem;
+}
+
+.field-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.role {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.skill {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--slds-g-color-border-base-4, #c9c9c9);
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.skill_unverified {
+  border-style: dashed;
+  color: var(--slds-g-color-neutral-base-50, #747474);
+  text-decoration: line-through;
+}
+
+.issue {
+  display: flex;
+  align-items: flex-start;
+}
+
+.cv-text {
+  max-height: 24rem;
+  overflow: auto;
+  padding: 0.5rem;
+  background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+  font-family: Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  list-style: none;
+  white-space: pre-wrap;
+}
+
+.line-number {
+  display: inline-block;
+  width: 2.5rem;
+  margin-right: 0.5rem;
+  text-align: right;
+  color: var(--slds-g-color-neutral-base-50, #747474);
+  user-select: none;
+}
+
+.ref {
+  margin-left: 0.25rem;
+}

@@ -49,6 +49,23 @@ public class CvAgentTestFixtures {
     return (String) cv(key).get('text');
   }
 
+  /**
+   * @param key fixture CV
+   * @return the LLM-style extraction as the extraction template would return it
+   */
+  public static String extractionJson(String key) {
+    return JSON.serialize(cv(key).get('extraction'));
+  }
+
+  /**
+   * @param name a sample file stored in the fixtures, e.g. "daniel-okafor.docx"
+   * @return its bytes
+   */
+  public static Blob file(String name) {
+    Map<String, Object> files = (Map<String, Object>) data().get('files');
+    return EncodingUtil.base64Decode((String) files.get(name));
+  }
+
   public static String name(String key) {
     return (String) cv(key).get('name');
   }

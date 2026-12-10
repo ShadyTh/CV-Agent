@@ -69,7 +69,11 @@ filter on copied to the record. The LLM only reads: it returns values, line numb
   Gaps of 6+ months are a neutral `GAP_NOTE`, never scored and never raised as a concern.
 - **Skill strength comes from where the evidence is.** A verified mention inside a role's lines is `IN_ROLE`; a
   verified mention elsewhere is `LISTED_ONLY`; "currently learning" is `LEARNING`. Names are canonicalised through
-  `Skill_Alias__mdt` ("LWC" → Lightning Web Components, "Apex (basic)" → Apex with qualifier "basic").
+  `Skill_Alias__mdt` ("LWC" → Lightning Web Components, "Apex (basic)" → Apex with qualifier "basic", plurals of
+  known skills such as "Flows" → Flow). The LLM sometimes reports a skill only from the skills list although a job
+  description uses it, so Apex also searches each role's lines for listed skills (whole words, aliases included) and
+  promotes a hit to `IN_ROLE` with that line as evidence. A role's range is extended over the bullet points that
+  follow the LLM's last line, because the LLM sometimes stops a line early.
 - **CV text is untrusted.** Lines addressed to AI tools ("ignore all previous instructions", "note to AI screening
   systems") are flagged `SUSPICIOUS_CONTENT`, can never serve as evidence and send the card to review. Wording can't
   move a score: only verified evidence scores.
@@ -102,6 +106,36 @@ filter on copied to the record. The LLM only reads: it returns values, line numb
 - `RecommendationFormatter` writes the explanation in Apex (per-criterion points with line references, why #1 is
   above #2, trade-offs among the top three), so the agent presents a ranking instead of computing one.
 
+### Ingestion pipeline
+
+```
+cvIntake (Job Opening page) ─ lightning-file-upload ─▶ CvIntakeController.startIngestion
+  CvIngestionService (sync, as the recruiter)
+    checks: opening readable · every file attached to that opening · PDF/DOCX/TXT · size · ≤ 20 files
+    one placeholder Candidate__c per file (status Queued), Dedupe_Key__c = opening|checksum (unique → duplicates
+    are rejected by the database, even when uploaded at the same moment)
+    one CvProcessingJob per file (parallel; one bad CV can't hold up the others)
+  CvProcessingJob (Queueable + Finalizer, one execution per CV)
+    TEXT       PDF  → CV_Transcribe_Document (file input) → CvText.clean (end marker, repeated blocks)
+               DOCX → DocxTextExtractor (Apex, no AI)        TXT → as is
+               saved to CV_Text__c first, so a retry never transcribes again
+    STRUCTURE  numbered text → CV_Extract_Candidate_Card → LlmResponseParser → CandidateCardAnalyzer
+               → CandidateRepository: card JSON, header fields, Candidate_Skill__c rows → Ready / Needs Review
+    retry      service errors and cut-off or malformed JSON re-enqueue the job (chain budget 4, under the
+               Developer Edition depth limit of 5); anything else → Failed with an actionable reason
+    finalizer  marks the candidate Failed when the job dies from an uncatchable limit error
+cvIntake polls getStatuses every 3 s (backing off to 15 s) until no CV is Queued or Processing.
+candidateCard (Candidate page) shows the card, its issues, the line references and the CV text they point into.
+```
+
+- **Legacy `.doc`** is rejected at intake with "save it as PDF or DOCX": it can't be parsed in Apex, and Prompt
+  Builder only sees a Word file's record details (see Platform findings).
+- **A transcribed PDF that is really the file's record details** (the model couldn't see the pages) is caught by the
+  `<<NO_DOCUMENT_CONTENT>>` marker or by the file's own id appearing in the text, and fails instead of becoming a card.
+- **Reprocessing** (owner only) starts again from the file; recruiters can't edit the CV text or the card directly.
+- **Writes of derived data are system mode** after the intake checks; recruiters have no Create permission on
+  `Candidate__c` and read-only access to every derived field.
+
 ## Key design decisions and trade-offs
 
 _TODO_
@@ -112,7 +146,18 @@ _TODO_
 
 ## Known limitations
 
-_TODO_
+- **Model variance.** Skill names and which lines the model cites vary between runs (e.g. "SOQL optimization" as a
+  separate skill). Apex canonicalises, verifies and promotes, and the golden check passes on repeated runs, but
+  rarer skills may appear under slightly different names.
+- **PDF text is an LLM transcription**, so card confidence is capped at Medium and the card links to the original
+  file. Very long CVs depend on the model's output limit; a missing end marker marks the card as possibly incomplete.
+- **DOCX parsing runs in a Queueable with a 12 MB heap**: very large Word files with embedded images may fail
+  (they get a "save as PDF" message via the finalizer).
+- **Polling, not push**, for processing status (simple and reliable on a record page; Platform Events are listed
+  under improvements).
+- `PromptTemplateGateway`'s success path can't run in Apex tests; it is covered by the org golden check instead.
+
+_More limitations are added as the remaining phases land._
 
 ## Testing approach
 
@@ -126,10 +171,22 @@ _TODO_
 - **Security tests** run as a Standard User with only `CV_Agent_Recruiter`: derived fields are read-only, contact
   fields and bookmark notes are editable, other owners' records are read-only, the audit log is invisible.
 - **Audit logging** is tested end to end through the platform event (`Test.getEventBus()`), including redaction.
+- **Ingestion** runs against a scripted LLM (`MockLlmProvider`; Prompt Builder can't run in Apex tests): PDF, DOCX
+  and TXT paths, truncation, "no content" and record-details transcriptions, retries and the chain budget, generic
+  errors, the finalizer, duplicates, files not attached to the opening, limits, and reprocessing rights, as a
+  recruiter. `DocxTextExtractorTest` parses the real sample `.docx` (stored in the fixtures) and must produce exactly
+  the stored-text fixture, plus a synthetic file with headers, a text box, tracked deletions, a table and a footer.
+- **LWC Jest** covers the Candidate Card view model (statuses, unverified values, skill groups, issue order).
+- **Org golden check.** `scripts/load-sample-cvs.py` uploads the sample CVs (including the `.doc` and the duplicate)
+  through the same service as the UI; `scripts/golden-check.py` compares the resulting cards with
+  `data/sample-cvs/expected/` (93 assertions, all passing with prompt version 3).
 
 ```bash
 sf apex run test --target-org cv-agent --test-level RunLocalTests --code-coverage --wait 20
+npm run test:unit
 python3 scripts/build-test-fixtures.py   # after changing a sample CV, its expectations or the demo openings
+python3 scripts/load-sample-cvs.py       # upload and process the sample CVs in the org
+python3 scripts/golden-check.py          # after every prompt change
 ```
 
 ## Platform findings
@@ -157,6 +214,12 @@ Things learned while building on the org (Agentforce Developer Edition, Winter '
   real emails and phone numbers. CV text and prompts are never written to logs.
 - **An instruction hidden in a CV is transcribed, not obeyed** ("ignore all previous instructions…" came back
   verbatim), which lets Apex flag it deterministically.
+
+- **A text input works the same way.** `CV_Extract_Candidate_Card` takes the numbered CV text as a
+  `primitive://String` input; extraction takes 13–18 s and returns 5–6 KB of JSON for a one-page CV, so a CV is
+  ready about 30 s after upload.
+- **Apex tests can't chain Queueables** (the stack depth is 1), and the platform also refuses jobs past the chain
+  depth limit in production. The processing job catches that refusal and marks the CV Failed instead of crashing.
 
 **Agent Script and Apex actions**
 
@@ -201,7 +264,14 @@ sf org assign permset --name CV_Agent_Audit_Viewer --target-org <org>
 
 # Demo openings (idempotent)
 sf apex run --file scripts/apex/seed-demo.apex --target-org <org>
+
+# Optional: upload and process the sample CVs, then check the cards against the golden expectations
+python3 scripts/load-sample-cvs.py --org <org>
+python3 scripts/golden-check.py --org <org>
 ```
+
+The Job Opening and Candidate record pages (`flexipages/`) are assigned as org defaults through the objects' View
+overrides.
 
 _TODO_ — agent publish and activation steps.
 

@@ -51,6 +51,48 @@ private class SkillNormalizerTest {
   }
 
   @IsTest
+  static void pluralsOfKnownSkillsAreCanonicalized() {
+    SkillNormalizer n = normalizer();
+    Assert.areEqual('CI/CD', n.canonical('Continuous Integrations'));
+    Assert.areEqual('HubSpot', n.canonical('HubSpots'));
+    Assert.areEqual(
+      'Sales',
+      n.canonical('Sales'),
+      'unknown words are kept as written'
+    );
+    Assert.areEqual(
+      SkillNormalizer.key('Reports and Dashboards'),
+      SkillNormalizer.key('Reports & dashboards')
+    );
+    Assert.areEqual(
+      new Set<String>{
+        'Lightning Web Components',
+        'LWC',
+        'Lightning Web Component'
+      },
+      n.names('Lightning Web Components')
+    );
+  }
+
+  @IsTest
+  static void wordPatternAllowsPluralsButNotOtherSuffixes() {
+    Assert.isTrue(
+      SkillNormalizer.wordPattern('Flow')
+        .matcher('Built record-triggered Flows')
+        .find()
+    );
+    Assert.isTrue(
+      SkillNormalizer.wordPattern('API').matcher('Designed REST APIs').find()
+    );
+    Assert.isFalse(
+      SkillNormalizer.wordPattern('Flow').matcher('Flowers and workflow').find()
+    );
+    Assert.isFalse(
+      SkillNormalizer.wordPattern('API').matcher('rapid apis').find()
+    );
+  }
+
+  @IsTest
   static void implicationsAreTransitive() {
     SkillNormalizer n = normalizer();
 

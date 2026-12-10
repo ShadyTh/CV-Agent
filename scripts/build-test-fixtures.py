@@ -11,6 +11,7 @@ the way the LLM is asked to cite them, so editing a fixture text can't silently 
 
 Usage: python3 scripts/build-test-fixtures.py && npx prettier --write force-app/main/default/staticresources
 """
+import base64
 import json
 import pathlib
 import re
@@ -339,6 +340,8 @@ def main():
         "cvs": cvs,
         "openings": openings(),
         "evaluations": json.loads((SAMPLES / "expected" / "evaluations.json").read_text(encoding="utf-8")),
+        # The real DOCX, so DocxTextExtractorTest can check the parser's output against the stored-text fixture.
+        "files": {"daniel-okafor.docx": base64.b64encode((SAMPLES / "daniel-okafor.docx").read_bytes()).decode("ascii")},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(fixture, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

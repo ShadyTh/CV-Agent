@@ -36,6 +36,14 @@ public inherited sharing class EvidenceVerifier {
   }
 
   /**
+   * @param lineNumber 1-based line number
+   * @return true when the line was excluded from evidence
+   */
+  public Boolean isIgnored(Integer lineNumber) {
+    return ignoredLines.contains(lineNumber);
+  }
+
+  /**
    * Looks for the quote at the cited line, the line above or the line below.
    * @param quote cited text
    * @param citedLine 1-based line the LLM cited

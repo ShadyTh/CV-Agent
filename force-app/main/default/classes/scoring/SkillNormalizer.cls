@@ -96,8 +96,42 @@ public inherited sharing class SkillNormalizer {
     if (String.isBlank(base)) {
       return null;
     }
-    String mapped = canonicalByKey.get(key(base));
+    String baseKey = key(base);
+    String mapped = canonicalByKey.get(baseKey);
+    if (mapped == null && baseKey.length() > 3 && baseKey.endsWith('s')) {
+      // A plural of a known skill: "Flows" → "Flow", "REST APIs" → "REST API"
+      mapped = canonicalByKey.get(baseKey.removeEnd('s'));
+    }
     return mapped != null ? mapped : base;
+  }
+
+  /**
+   * @param canonicalName a canonical skill
+   * @return the canonical name and its aliases (display case), without the skills that imply it
+   */
+  public Set<String> names(String canonicalName) {
+    Set<String> terms = new Set<String>{ canonicalName };
+    addAliases(key(canonicalName), terms);
+    return terms;
+  }
+
+  /**
+   * Pattern that finds a skill name in CV text: whole words only, with an optional plural "s" ("Flow" finds
+   * "Flows"). Short or all-caps terms ("JS", "CRM", "SOQL") are matched case-sensitively so that acronyms don't
+   * match ordinary words.
+   * @param term skill name or alias
+   * @return compiled pattern
+   */
+  public static Pattern wordPattern(String term) {
+    // equals(), not ==: Apex string == ignores case.
+    Boolean caseSensitive =
+      term.length() <= 3 || term.equals(term.toUpperCase());
+    return Pattern.compile(
+      (caseSensitive ? '' : '(?i)') +
+        '(?<![A-Za-z0-9])' +
+        Pattern.quote(term) +
+        's?(?![A-Za-z0-9])'
+    );
   }
 
   /**
@@ -143,7 +177,7 @@ public inherited sharing class SkillNormalizer {
   }
 
   /**
-   * Comparison key: lower case, single spaces, plain dashes.
+   * Comparison key: lower case, single spaces, plain dashes, "&" spelled "and".
    * @param name any skill name
    * @return key
    */
@@ -153,6 +187,7 @@ public inherited sharing class SkillNormalizer {
     }
     return name.toLowerCase()
       .replaceAll('[‐-―]', '-')
+      .replace('&', ' and ')
       .replaceAll('\\s+', ' ')
       .trim();
   }

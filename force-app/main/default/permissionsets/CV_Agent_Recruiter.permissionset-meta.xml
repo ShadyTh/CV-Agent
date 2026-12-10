@@ -4,6 +4,14 @@
         <application>CV_Review</application>
         <visible>true</visible>
     </applicationVisibilities>
+    <classAccesses>
+        <apexClass>CandidateCardController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>CvIntakeController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description
   >Recruiters manage openings and bookmarks and may correct candidate contact details. AI-derived fields, scores and bookmark snapshots are read-only (written by services). No bookmark delete.</description>
     <fieldPermissions>

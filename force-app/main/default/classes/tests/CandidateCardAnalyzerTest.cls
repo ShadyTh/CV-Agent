@@ -596,6 +596,62 @@ private class CandidateCardAnalyzerTest {
   }
 
   @IsTest
+  static void listedSkillUsedInARoleIsPromotedByApex() {
+    List<String> lines = CV_LINES.clone();
+    lines[4] = '- Built Apex services and LWCs for billing.';
+    lines.add('Skills: Apex, Lightning Web Components, Jira');
+    lines.add('Currently learning: Apex');
+    CvExtraction extraction = minimalExtraction();
+    extraction.skills = new List<CvExtraction.SkillItem>{
+      // The LLM only reports the skills list
+      skill(
+        'Lightning Web Components',
+        'SKILLS_LIST',
+        7,
+        'Lightning Web Components'
+      ),
+      skill('Jira', 'SKILLS_LIST', 7, 'Jira'),
+      skill('Apex', 'LEARNING', 8, 'Currently learning: Apex')
+    };
+
+    Map<String, CandidateCard.Skill> skills = byName(
+      analyze(extraction, lines, 'Deterministic')
+    );
+
+    CandidateCard.Skill lwc = skills.get('Lightning Web Components');
+    Assert.areEqual(
+      CandidateCard.IN_ROLE,
+      lwc.strength,
+      'alias "LWCs" found in the role'
+    );
+    Assert.areEqual(5, lwc.ref);
+    Assert.areEqual(new List<Integer>{ 0 }, lwc.roleIndexes);
+    Assert.areEqual(CandidateCard.LISTED_ONLY, skills.get('Jira').strength);
+    Assert.areEqual(
+      CandidateCard.LEARNING,
+      skills.get('Apex').strength,
+      'learning skills are never promoted'
+    );
+  }
+
+  @IsTest
+  static void roleRangeKeepsTheBulletsAfterItsLastLine() {
+    List<String> lines = CV_LINES.clone();
+    lines.add(5, '  of 12 countries.');
+    lines.add(6, '• Wrote SOQL reports.');
+    CvExtraction extraction = minimalExtraction();
+    extraction.experience[0].lineEnd = 4; // the LLM stopped at the dates line
+
+    CandidateCard card = analyze(extraction, lines, 'Deterministic');
+
+    Assert.areEqual(
+      7,
+      card.experience[0].lineEnd,
+      'bullets and wrapped lines, not the education heading'
+    );
+  }
+
+  @IsTest
   static void suspiciousLinesNeverCountAsEvidence() {
     List<String> lines = CV_LINES.clone();
     lines.add(

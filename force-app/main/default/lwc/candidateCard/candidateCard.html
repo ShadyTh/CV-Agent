@@ -1,0 +1,421 @@
+<template>
+  <lightning-card title="Candidate Card" icon-name="standard:contact_list">
+    <div slot="actions">
+      <template lwc:if={hasFile}>
+        <lightning-button
+          label="Open original CV"
+          icon-name="utility:preview"
+          onclick={handleOpenFile}
+        ></lightning-button>
+      </template>
+      <template lwc:if={showRetry}>
+        <lightning-button
+          class="slds-m-left_x-small"
+          label="Process again"
+          icon-name="utility:refresh"
+          onclick={handleRetry}
+          disabled={retrying}
+        ></lightning-button>
+      </template>
+    </div>
+
+    <div class="slds-p-horizontal_medium slds-is-relative">
+      <template lwc:if={loading}>
+        <lightning-spinner
+          alternative-text="Loading the Candidate Card"
+          size="small"
+        ></lightning-spinner>
+      </template>
+      <template lwc:if={error}>
+        <div
+          class="slds-notify slds-notify_alert slds-alert_error"
+          role="alert"
+        >
+          {error}
+        </div>
+      </template>
+
+      <template lwc:if={data}>
+        <div class="status-line slds-m-bottom_small">
+          <span class={statusClass}>{data.status}</span>
+          <template lwc:if={view}>
+            <span class={qualityClass}
+              >Data confidence: {view.quality.confidence}</span
+            >
+            <span class="slds-badge"
+              >Completeness {view.quality.completeness}%</span
+            >
+            <template lwc:if={view.quality.verifiedPct}>
+              <span class="slds-badge"
+                >Verified evidence {view.quality.verifiedPct}%</span
+              >
+            </template>
+          </template>
+          <template lwc:if={textSourceLabel}>
+            <span class="slds-text-body_small slds-text-color_weak"
+              >{textSourceLabel}</span
+            >
+          </template>
+        </div>
+
+        <template lwc:if={isPending}>
+          <div
+            class="slds-box slds-theme_shade slds-m-bottom_small"
+            role="status"
+          >
+            <lightning-icon
+              icon-name="utility:clock"
+              size="x-small"
+              alternative-text="In progress"
+            ></lightning-icon>
+            <span class="slds-m-left_x-small"
+              >The CV is being read. This usually takes under a minute; the card
+              appears here when it is ready.</span
+            >
+          </div>
+        </template>
+        <template lwc:if={isFailed}>
+          <div
+            class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small"
+            role="alert"
+          >
+            Processing failed: {data.message}
+          </div>
+        </template>
+        <template lwc:if={cardError}>
+          <div
+            class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_small"
+            role="alert"
+          >
+            {cardError}
+          </div>
+        </template>
+
+        <template lwc:if={view}>
+          <template lwc:if={view.quality.needsReview}>
+            <div
+              class="slds-box slds-theme_warning slds-m-bottom_small"
+              role="note"
+            >
+              <p class="slds-text-title_bold">
+                Check before relying on this card
+              </p>
+              <ul class="slds-list_dotted">
+                <template
+                  for:each={view.quality.reviewReasons}
+                  for:item="reason"
+                >
+                  <li key={reason.key}>{reason.text}</li>
+                </template>
+              </ul>
+            </div>
+          </template>
+
+          <template lwc:if={hasIssues}>
+            <section
+              class="slds-m-bottom_medium"
+              aria-labelledby="issues-heading"
+            >
+              <h3
+                id="issues-heading"
+                class="slds-text-heading_small slds-m-bottom_x-small"
+              >
+                Data quality
+              </h3>
+              <ul class="slds-has-dividers_bottom-space">
+                <template for:each={view.issues} for:item="issue">
+                  <li key={issue.key} class="slds-item issue">
+                    <lightning-icon
+                      icon-name={issue.icon}
+                      variant={issue.variant}
+                      size="x-small"
+                      alternative-text={issue.severity}
+                    ></lightning-icon>
+                    <span class="slds-m-left_x-small"
+                      ><strong>{issue.type}</strong>: {issue.message}</span
+                    >
+                    <template lwc:if={issue.refs}>
+                      <span
+                        class="slds-text-body_small slds-text-color_weak slds-m-left_x-small"
+                        >({issue.refs})</span
+                      >
+                    </template>
+                  </li>
+                </template>
+              </ul>
+            </section>
+          </template>
+
+          <section
+            class="slds-m-bottom_medium"
+            aria-labelledby="profile-heading"
+          >
+            <h3
+              id="profile-heading"
+              class="slds-text-heading_small slds-m-bottom_x-small"
+            >
+              Profile
+            </h3>
+            <template for:each={view.profile} for:item="item">
+              <div key={item.key} class="field-row">
+                <span class="field-label slds-text-color_weak"
+                  >{item.label}</span
+                >
+                <span class="field-value">
+                  <template lwc:if={item.missing}>
+                    <span class="slds-text-color_weak">{item.value}</span>
+                  </template>
+                  <template lwc:else>
+                    <span title={item.tooltip}>{item.value}</span>
+                  </template>
+                  <template lwc:if={item.verified}>
+                    <lightning-icon
+                      class="slds-m-left_xx-small"
+                      icon-name="utility:check"
+                      size="xx-small"
+                      alternative-text={item.tooltip}
+                      title={item.tooltip}
+                    ></lightning-icon>
+                  </template>
+                  <template lwc:if={item.badge}>
+                    <span class={item.badge.className} title={item.note}
+                      >{item.badge.label}</span
+                    >
+                  </template>
+                </span>
+              </div>
+            </template>
+            <template for:each={view.links} for:item="link">
+              <div key={link.key} class="field-row">
+                <span class="field-label slds-text-color_weak">Link</span>
+                <span class="field-value" title={link.tooltip}
+                  >{link.value}</span
+                >
+              </div>
+            </template>
+            <template lwc:if={view.summary}>
+              <div class="slds-m-top_small">
+                <span class="slds-badge slds-badge_lightest"
+                  >AI-written summary</span
+                >
+                <p class="slds-m-top_xx-small">{view.summary}</p>
+              </div>
+            </template>
+          </section>
+
+          <section
+            class="slds-m-bottom_medium"
+            aria-labelledby="experience-heading"
+          >
+            <h3
+              id="experience-heading"
+              class="slds-text-heading_small slds-m-bottom_x-small"
+            >
+              Experience
+            </h3>
+            <p>
+              <strong>{view.experience.computed}</strong>
+              <template lwc:if={view.experience.badge}>
+                <span class={view.experience.badge.className}
+                  >{view.experience.badge.label}</span
+                >
+              </template>
+            </p>
+            <template lwc:if={view.experience.claimed}>
+              <p class="slds-text-body_small">{view.experience.claimed}</p>
+            </template>
+            <template lwc:if={view.experience.note}>
+              <p class="slds-text-body_small slds-text-color_weak">
+                {view.experience.note}
+              </p>
+            </template>
+            <ul class="slds-m-top_small">
+              <template for:each={view.experience.roles} for:item="role">
+                <li key={role.key} class="role">
+                  <p>
+                    <strong>{role.title}</strong>
+                    <template lwc:if={role.company}> · {role.company}</template>
+                    <template lwc:if={role.unverified}>
+                      <span class="ref slds-badge slds-theme_warning"
+                        >Unverified</span
+                      >
+                    </template>
+                  </p>
+                  <p class="slds-text-body_small">
+                    {role.dates} · {role.duration}
+                    <template lwc:if={role.inferred}>
+                      <span
+                        class="ref slds-badge slds-badge_lightest"
+                        title="Year-only dates: months were inferred"
+                        >Inferred months</span
+                      >
+                    </template>
+                    <template lwc:if={role.unknown}>
+                      <span class="ref slds-badge slds-theme_warning"
+                        >Dates unreadable</span
+                      >
+                    </template>
+                    <span class="ref slds-text-color_weak">{role.lines}</span>
+                  </p>
+                  <ul class="slds-list_dotted">
+                    <template for:each={role.highlights} for:item="highlight">
+                      <li key={highlight.key}>
+                        {highlight.text}
+                        <span
+                          class="ref slds-text-color_weak slds-text-body_small"
+                        >
+                          ({highlight.ref})</span
+                        >
+                      </li>
+                    </template>
+                  </ul>
+                  <div class="chips">
+                    <template for:each={role.skills} for:item="skill">
+                      <span key={skill.key} class="skill">{skill.name}</span>
+                    </template>
+                  </div>
+                </li>
+              </template>
+            </ul>
+          </section>
+
+          <section
+            class="slds-m-bottom_medium"
+            aria-labelledby="skills-heading"
+          >
+            <h3
+              id="skills-heading"
+              class="slds-text-heading_small slds-m-bottom_x-small"
+            >
+              Skills
+            </h3>
+            <template for:each={view.skillGroups} for:item="group">
+              <div key={group.key} class="slds-m-bottom_small">
+                <p class="slds-text-title_bold">{group.label}</p>
+                <p class="slds-text-body_small slds-text-color_weak">
+                  {group.description}
+                </p>
+                <div class="chips">
+                  <template for:each={group.skills} for:item="skill">
+                    <span
+                      key={skill.key}
+                      class={skill.className}
+                      title={skill.tooltip}
+                    >
+                      {skill.name}
+                      <template lwc:if={skill.unverified}>
+                        <span class="slds-assistive-text"> (unverified)</span>
+                      </template>
+                    </span>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <section
+            class="slds-m-bottom_medium"
+            aria-labelledby="education-heading"
+          >
+            <h3
+              id="education-heading"
+              class="slds-text-heading_small slds-m-bottom_x-small"
+            >
+              Education, certifications and languages
+            </h3>
+            <p class="slds-text-body_small">
+              Highest level: {view.highestEducationLevel}
+            </p>
+            <ul class="slds-list_dotted">
+              <template for:each={view.education} for:item="entry">
+                <li key={entry.key}>
+                  {entry.degree}
+                  <template lwc:if={entry.institution}>
+                    · {entry.institution}</template
+                  >
+                  <span class="ref slds-text-color_weak slds-text-body_small">
+                    ({entry.level}, {entry.ref})</span
+                  >
+                </li>
+              </template>
+              <template for:each={view.certifications} for:item="cert">
+                <li key={cert.key}>
+                  {cert.value}
+                  <span class="ref slds-text-color_weak slds-text-body_small"
+                    >(certification, {cert.ref})</span
+                  >
+                </li>
+              </template>
+              <template for:each={view.languages} for:item="language">
+                <li key={language.key}>
+                  {language.value}
+                  <span class="ref slds-text-color_weak slds-text-body_small"
+                    >(language, {language.ref})</span
+                  >
+                </li>
+              </template>
+            </ul>
+            <p
+              class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small"
+            >
+              Graduation years and personal attributes are never extracted.
+            </p>
+          </section>
+
+          <div class="slds-m-bottom_small">
+            <lightning-button
+              variant="base"
+              label={legendToggleLabel}
+              onclick={toggleLegend}
+            ></lightning-button>
+            <template lwc:if={showLegend}>
+              <dl class="slds-m-top_x-small">
+                <template for:each={legend} for:item="entry">
+                  <div key={entry.key} class="field-row">
+                    <dt class="field-label"><strong>{entry.label}</strong></dt>
+                    <dd class="field-value">{entry.text}</dd>
+                  </div>
+                </template>
+              </dl>
+            </template>
+          </div>
+        </template>
+
+        <template lwc:if={hasLines}>
+          <div class="slds-m-bottom_small">
+            <lightning-button
+              variant="base"
+              label={textToggleLabel}
+              onclick={toggleText}
+            ></lightning-button>
+            <template lwc:if={showText}>
+              <p class="slds-text-body_small slds-text-color_weak">
+                The text the AI read. Line numbers match the references above.
+              </p>
+              <ol class="cv-text" aria-label="CV text with line numbers">
+                <template for:each={lines} for:item="line">
+                  <li key={line.key}>
+                    <span class="line-number" aria-hidden="true"
+                      >{line.number}</span
+                    >{line.text}
+                  </li>
+                </template>
+              </ol>
+            </template>
+          </div>
+        </template>
+
+        <template lwc:if={view}>
+          <p
+            class="slds-text-body_small slds-text-color_weak slds-m-bottom_small"
+          >
+            Source: {view.provenance.fileName} ·
+            {view.provenance.extractionVersion} · extracted
+            {view.provenance.extractedAt}. Decision support only: confirm
+            important facts with the candidate.
+          </p>
+        </template>
+      </template>
+    </div>
+  </lightning-card>
+</template>

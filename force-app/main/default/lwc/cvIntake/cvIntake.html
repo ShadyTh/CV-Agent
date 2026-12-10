@@ -1,0 +1,151 @@
+<template>
+  <lightning-card title="CV intake" icon-name="standard:file">
+    <div slot="actions">
+      <lightning-button-icon
+        icon-name="utility:refresh"
+        alternative-text="Refresh statuses"
+        title="Refresh statuses"
+        onclick={handleRefresh}
+      ></lightning-button-icon>
+    </div>
+
+    <div class="slds-p-horizontal_medium slds-is-relative">
+      <template lwc:if={busy}>
+        <lightning-spinner
+          alternative-text="Starting processing"
+          size="small"
+        ></lightning-spinner>
+      </template>
+
+      <lightning-file-upload
+        label="Upload CVs"
+        name="cvUpload"
+        accept={acceptedFormats}
+        record-id={recordId}
+        multiple
+        onuploadfinished={handleUploadFinished}
+      ></lightning-file-upload>
+      <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+        PDF, DOCX or TXT, up to 20 at a time. AI reads each CV; Apex checks
+        every fact against the text before it is saved. Legacy .doc files must
+        be saved as PDF or DOCX first.
+      </p>
+      <lightning-button
+        class="slds-m-top_x-small"
+        variant="base"
+        label="Process files already attached to this opening"
+        onclick={handleIngestAttached}
+        disabled={busy}
+      ></lightning-button>
+
+      <template lwc:if={error}>
+        <div
+          class="slds-notify slds-notify_alert slds-alert_error slds-m-top_small"
+          role="alert"
+        >
+          {error}
+        </div>
+      </template>
+
+      <template lwc:if={hasOutcomes}>
+        <ul class="slds-m-top_small" aria-label="Upload results">
+          <template for:each={outcomes} for:item="outcome">
+            <li key={outcome.key} class="outcome">
+              <lightning-icon
+                icon-name={outcome.icon}
+                variant={outcome.variant}
+                size="x-small"
+                alternative-text={outcome.label}
+              ></lightning-icon>
+              <span class="slds-m-left_x-small"
+                ><strong>{outcome.fileName}</strong>: {outcome.message}</span
+              >
+            </li>
+          </template>
+        </ul>
+      </template>
+
+      <div class="slds-m-top_medium" aria-live="polite">
+        <template lwc:if={hasRows}>
+          <p
+            class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small"
+          >
+            {progressLabel}
+          </p>
+          <table
+            class="slds-table slds-table_bordered slds-table_cell-buffer slds-table_striped"
+            aria-label="CVs for this opening"
+          >
+            <thead>
+              <tr class="slds-line-height_reset">
+                <th scope="col">Candidate</th>
+                <th scope="col">Status</th>
+                <th scope="col">Confidence</th>
+                <th scope="col">Completeness</th>
+                <th scope="col">Issues</th>
+                <th scope="col">
+                  <span class="slds-assistive-text">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={rows} for:item="row">
+                <tr key={row.candidateId}>
+                  <td class="slds-cell-wrap">
+                    <a
+                      href={row.url}
+                      data-id={row.candidateId}
+                      onclick={handleOpen}
+                      >{row.name}</a
+                    >
+                    <div class="slds-text-body_small slds-text-color_weak">
+                      {row.fileName}
+                    </div>
+                  </td>
+                  <td class="slds-cell-wrap">
+                    <span class={row.badgeClass}>{row.status}</span>
+                    <template lwc:if={row.suspicious}>
+                      <lightning-icon
+                        class="slds-m-left_xx-small"
+                        icon-name="utility:warning"
+                        variant="warning"
+                        size="xx-small"
+                        alternative-text="Contains text aimed at AI tools"
+                        title="Contains text aimed at AI tools"
+                      ></lightning-icon>
+                    </template>
+                    <template lwc:if={row.message}>
+                      <div class="slds-text-body_small slds-text-color_weak">
+                        {row.message}
+                      </div>
+                    </template>
+                  </td>
+                  <td>{row.confidence}</td>
+                  <td>{row.completenessLabel}</td>
+                  <td>{row.issueCount}</td>
+                  <td>
+                    <template lwc:if={row.canRetry}>
+                      <lightning-button-icon
+                        icon-name="utility:refresh"
+                        variant="bare"
+                        alternative-text={row.retryLabel}
+                        title={row.retryLabel}
+                        data-id={row.candidateId}
+                        onclick={handleRetry}
+                      ></lightning-button-icon>
+                    </template>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </template>
+        <template lwc:else>
+          <p class="slds-text-color_weak">
+            No CVs uploaded for this opening yet.
+          </p>
+        </template>
+      </div>
+    </div>
+  </lightning-card>
+</template>
