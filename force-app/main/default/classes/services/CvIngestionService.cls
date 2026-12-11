@@ -343,6 +343,8 @@ public with sharing class CvIngestionService {
     }
   }
 
+  // One job per CV on purpose (parallel, isolated failures); intake caps a batch at 20 files, under the 50-job limit.
+  @SuppressWarnings('PMD.OperationWithLimitsInLoop')
   private static void enqueue(List<FileResult> results) {
     String correlationId = AuditLogger.correlationId();
     for (FileResult result : results) {

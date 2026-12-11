@@ -26,7 +26,6 @@ private class ScoringEngineTest {
         CvAgentTestFixtures.opening(opening),
         'R-test'
       );
-      System.debug(LoggingLevel.INFO, summary);
 
       EvaluationResult first = ranked[0];
       if (
@@ -59,6 +58,9 @@ private class ScoringEngineTest {
       }
       if (noStrongMatch != first.isBestAvailable) {
         failures.add(opening + ': best-available flag wrong on #1');
+      }
+      if (noStrongMatch != summary.contains('No strong match for ')) {
+        failures.add(opening + ': summary disagrees about a strong match');
       }
       Map<String, Object> tiers = (Map<String, Object>) expectation.get(
         'tiers'

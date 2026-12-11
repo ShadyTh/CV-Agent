@@ -74,6 +74,8 @@ public inherited sharing class AuditLogger {
   /**
    * Publishes all buffered entries. Safe to call more than once; logging problems never throw.
    */
+  // When the audit log itself can't be written, the debug log is the only place left to report it.
+  @SuppressWarnings('PMD.AvoidDebugStatements')
   public static void flush() {
     if (buffer.isEmpty()) {
       return;

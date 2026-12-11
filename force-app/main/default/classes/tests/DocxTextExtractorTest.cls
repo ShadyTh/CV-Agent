@@ -83,11 +83,15 @@ private class DocxTextExtractorTest {
     );
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void notADocxGetsAnActionableMessage() {
     assertRejected(Blob.valueOf('plain text, not a zip'), 'DOCX');
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void docxWithoutMainPartIsRejected() {
     Compression.ZipWriter zip = new Compression.ZipWriter();
@@ -95,6 +99,8 @@ private class DocxTextExtractorTest {
     assertRejected(zip.getArchive(), 'no main text part');
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void malformedXmlIsRejected() {
     Compression.ZipWriter zip = new Compression.ZipWriter();

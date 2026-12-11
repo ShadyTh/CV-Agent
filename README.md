@@ -8,27 +8,157 @@ An Agentforce employee agent, backed by Apex and Lightning Web Components, that 
 - **Compare and recommend** candidates for a role with a transparent, deterministic scoring rubric.
 - **Bookmark** a candidate with the evaluation snapshot and the recruiter's notes.
 
-> Status: work in progress. Sections marked _TODO_ are completed as the build progresses.
+Two rules run through the design: **the LLM reads, code decides** (models turn text into structure and words;
+Apex verifies every fact against the CV and does all scoring), and **no evidence, no points** (every fact carries a
+line reference and a quote that Apex has checked, and anything unverified is shown as such and earns nothing).
 
 ## Contents
 
-1. [Architecture overview](#architecture-overview)
-2. [Data model and Candidate Card design](#data-model-and-candidate-card-design)
-3. [Search, answers, evaluation and bookmarks](#search-answers-evaluation-and-bookmarks)
-4. [The agent](#the-agent)
-5. [User interface and accessibility](#user-interface-and-accessibility)
-6. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
-7. [Assumptions](#assumptions)
-8. [Known limitations](#known-limitations)
-9. [Testing approach](#testing-approach)
-10. [Platform findings](#platform-findings)
-11. [Setup and deployment](#setup-and-deployment)
-12. [Demo](#demo)
-13. [What I would improve with more time](#what-i-would-improve-with-more-time)
+1. [How the brief is covered](#how-the-brief-is-covered)
+2. [Architecture overview](#architecture-overview)
+3. [Data model and Candidate Card design](#data-model-and-candidate-card-design)
+4. [Search, answers, evaluation and bookmarks](#search-answers-evaluation-and-bookmarks)
+5. [The agent](#the-agent)
+6. [User interface and accessibility](#user-interface-and-accessibility)
+7. [Key design decisions and trade-offs](#key-design-decisions-and-trade-offs)
+8. [Assumptions](#assumptions)
+9. [Known limitations](#known-limitations)
+10. [Testing approach](#testing-approach)
+11. [Platform findings](#platform-findings)
+12. [Setup and deployment](#setup-and-deployment)
+13. [Demo](#demo)
+14. [What I would improve with more time](#what-i-would-improve-with-more-time)
+
+## How the brief is covered
+
+| Requirement                                            | How                                                                                                                                                                                      | Main classes                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 1. Multiple CVs into Candidate Cards                   | Bulk upload on the opening's page, or "process the CVs attached to X" in the agent. PDF is transcribed by Prompt Builder, DOCX is parsed in Apex; legacy `.doc` is refused with advice.  | `cvIntake`, `CvIngestionService`, `CvProcessingJob`             |
+| Missing, inferred and conflicting data                 | Every value has a status (stated, inferred, not stated, conflicting), a line reference and a checked quote; issues are listed with severity; low-confidence cards go to review.          | `CandidateCardAnalyzer`, `EvidenceVerifier`, `candidateCard`    |
+| 2. Questions about one or many candidates, grounded    | The model answers from the CV text only; Apex checks every cited line, withholds answers with no verified line, and declines questions about protected characteristics.                  | `GroundedAnswerService`, `CandidateSearchService`               |
+| 3. Compare and recommend with own criteria and scoring | A deterministic rubric (must-haves, relevant experience, nice-to-haves, education) with evidence strength, coverage and tiers; Apex writes strengths, concerns and trade-offs.           | `ScoringEngine`, `RecommendationFormatter`, `EvaluationService` |
+| No strong match                                        | Says so, names the best available candidate and lists the gaps and risks to validate in interviews.                                                                                      | `RecommendationFormatter`                                       |
+| 3.1 Bookmark with notes after an evaluation            | The agent offers it after every ranking and asks for confirmation; one `Candidate_Bookmark__c` holds the overview, score, reasoning, role and notes, copied from the evaluation in Apex. | `BookmarkService`, `Candidate_Bookmark__c`                      |
+| Retrieval, filtering, auditability                     | Filterable snapshot fields, list views, a report, field history on notes and status, a locked snapshot, an audit log of every action.                                                    | list views, report, `AuditLogger`                               |
+| 4. Robustness and uncertainty                          | Data-quality score and confidence per card, retries with a chain budget, friendly errors, "not stated in the CV" as a normal answer, coverage and confidence on every score.             | `CvProcessingJob`, `LlmResponseParser`, actions                 |
+| Security, structure, error handling, observability     | `with sharing` and user-mode reads; system-mode writes of derived data only after entry checks; one recruiter permission set; typed exceptions; correlation ids through to the log.      | all layers                                                      |
+| Bonus: explainability, audit log                       | Per-criterion points with line references, why #1 is above #2, trade-offs in the top three; `Agent_Audit_Log__c` through a platform event.                                               | `RecommendationFormatter`, `AuditLogger`                        |
 
 ## Architecture overview
 
-_TODO_
+```mermaid
+flowchart LR
+  subgraph LEX["Lightning Experience (recruiter)"]
+    intake["cvIntake LWC<br/>Job Opening page"]
+    cardui["candidateCard LWC<br/>Candidate page"]
+    agent["CV Review Agent<br/>Agent Script, 4 subagents"]
+  end
+  subgraph ENTRY["Entry points: access checks"]
+    ctrl["CvIntakeController<br/>CandidateCardController"]
+    actions["7 invocable actions"]
+  end
+  subgraph SVC["Services (with sharing)"]
+    ingest["CvIngestionService"]
+    search["CandidateSearchService"]
+    qa["GroundedAnswerService"]
+    evalsvc["EvaluationService<br/>ScoringEngine"]
+    bookmark["BookmarkService"]
+  end
+  subgraph ASYNC["One Queueable per CV"]
+    job["CvProcessingJob<br/>+ Finalizer"]
+    analyzer["CandidateCardAnalyzer<br/>EvidenceVerifier<br/>InjectionDetector"]
+  end
+  gateway["LlmGateway"]
+  prompts["Prompt Builder templates<br/>Einstein Trust Layer"]
+  db[("Job Opening · Candidate · Skill<br/>Evaluation · Bookmark")]
+  audit["AuditLogger → CV_Agent_Log__e<br/>→ Agent_Audit_Log__c"]
+
+  intake --> ctrl
+  cardui --> ctrl
+  agent --> actions
+  ctrl --> ingest
+  actions --> ingest & search & qa & evalsvc & bookmark
+  ingest --> job --> gateway --> prompts
+  job --> analyzer --> db
+  qa --> gateway
+  search & evalsvc & bookmark --> db
+  ENTRY -.-> audit
+```
+
+- **Three ways in, one set of services.** The two components and the agent's actions are thin: they check access,
+  call a service and format the result. The agent never touches records or prompt templates directly.
+- **Models are behind one gateway.** `LlmGateway` calls Prompt Builder templates (so every call passes the Einstein
+  Trust Layer) and is the only test seam: Apex tests swap in a scripted provider. Three templates exist: transcribe a
+  PDF, extract a Candidate Card, answer a question. Evaluation and search make no model calls.
+- **Ingestion is asynchronous.** Each CV gets its own Queueable, so CVs are processed in parallel and one bad file
+  can't hold up the rest; a Finalizer marks a CV Failed if its job dies.
+- **Observability.** Every entry point starts an audit entry with a correlation id that follows the work into the
+  job and the model call. Entries are published as a platform event (so they survive a rollback) and written to an
+  admin-only object by a trigger. They hold ids, counts, outcomes and timings, never CV text, questions or prompts.
+
+**Processing a CV**
+
+```mermaid
+sequenceDiagram
+  actor R as Recruiter
+  participant L as cvIntake
+  participant S as CvIngestionService
+  participant J as CvProcessingJob
+  participant P as Prompt Builder
+  participant A as CandidateCardAnalyzer
+  R->>L: upload PDF / DOCX files
+  L->>S: startIngestion(file ids, opening)
+  S->>S: check opening, file links, type, size, count
+  S->>S: insert one Queued candidate per file (unique opening|checksum)
+  S-)J: enqueue one job per CV
+  S-->>L: outcome per file (queued, duplicate, not accepted)
+  loop every 3 s, backing off to 15 s, while any CV is pending
+    L->>S: getStatuses
+  end
+  J->>P: CV_Transcribe_Document (PDF only, DOCX is parsed in Apex)
+  J->>J: save CV_Text__c (the source of truth for line numbers)
+  J->>P: CV_Extract_Candidate_Card (numbered text)
+  P-->>J: JSON: values, line numbers, short quotes, raw dates
+  J->>A: verify quotes, compute experience, flag issues
+  A-->>J: Candidate Card with data quality
+  J->>J: save card, header fields, skill rows → Ready or Needs Review
+```
+
+**Ranking and bookmarking through the agent**
+
+```mermaid
+sequenceDiagram
+  actor R as Recruiter
+  participant G as CV Review Agent
+  participant E as EvaluateCandidates
+  participant B as BookmarkCandidate
+  R->>G: Rank the candidates for Senior Salesforce Developer
+  G->>E: opening = "Senior Salesforce Developer"
+  E-->>G: ranking written in Apex + comparisonId
+  G->>G: set variable comparison_id
+  G-->>R: ranking as returned, offers a bookmark
+  R->>G: Bookmark Sara: "check team-lead experience"
+  G-->>R: confirm candidate and notes?
+  R->>G: yes
+  G->>B: comparisonId (bound, not typed by the model), candidate, notes
+  B-->>G: saved, snapshot copied from the stored evaluation
+  G-->>R: bookmark confirmed
+```
+
+**Code layout** (`force-app/main/default/classes/`)
+
+| Folder          | Contents                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `agent/`        | The seven invocable actions and their shared input parsing and error handling                              |
+| `controllers/`  | `@AuraEnabled` controllers for the two components                                                          |
+| `services/`     | Ingestion, search, grounded answers, evaluation, bookmarks, name resolution                                |
+| `ingestion/`    | Processing job and finalizer, text extractors, card extraction and analysis, evidence and injection checks |
+| `scoring/`      | Scoring engine, skill normalisation, explanation writer                                                    |
+| `domain/`       | Candidate Card schema, extraction schema, dates, CV text, criteria, evaluation results                     |
+| `llm/`          | Gateway, Prompt Builder provider, response parser                                                          |
+| `repositories/` | Queries and writes for candidates, evaluations and bookmarks                                               |
+| `common/`       | Settings, exceptions, audit logger and its subscriber                                                      |
+| `tests/`        | Apex tests, test data factory, scripted LLM provider                                                       |
 
 ## Data model and Candidate Card design
 
@@ -42,6 +172,37 @@ _TODO_
 | `Agent_Audit_Log__c`      | Private                   | Audit trail written from the `CV_Agent_Log__e` platform event (ids, counts and outcomes only).                                                                                                                          |
 | `CV_Agent_Setting__mdt`   | Custom metadata           | Rubric weights, tier thresholds, partial-credit factors and limits. Validation rules keep them consistent (weights add up to 100).                                                                                      |
 | `Skill_Alias__mdt`        | Custom metadata           | Skill synonyms and implications (e.g. `LWC` → Lightning Web Components; GitHub Actions implies CI/CD). A new hiring domain needs rows, not code.                                                                        |
+
+```mermaid
+erDiagram
+  Job_Opening__c ||--o{ Candidate__c : "receives CVs"
+  Candidate__c ||--o{ Candidate_Skill__c : "has (master-detail)"
+  Candidate__c ||--o{ Candidate_Evaluation__c : "evaluated in (master-detail)"
+  Job_Opening__c |o--o{ Candidate_Evaluation__c : "criteria from"
+  Candidate_Evaluation__c ||--o{ Candidate_Bookmark__c : "snapshot of (restrict delete)"
+  Candidate__c ||--o{ Candidate_Bookmark__c : "bookmarked (restrict delete)"
+  Job_Opening__c |o--o{ Candidate_Bookmark__c : "role context"
+  CV_Agent_Log__e ||..|| Agent_Audit_Log__c : "trigger writes"
+  Candidate__c {
+    LongText CV_Text__c "line-numbered source of truth"
+    LongText Card_JSON__c "Candidate Card v1"
+    Picklist Processing_Status__c "Queued to Ready or Needs Review"
+    Text Dedupe_Key__c "unique: opening and checksum"
+  }
+  Candidate_Evaluation__c {
+    Text Comparison_Id__c "one comparison run"
+    Number Overall_Score__c
+    Picklist Fit_Tier__c
+    LongText Score_Breakdown__c "per criterion, with lines"
+  }
+  Candidate_Bookmark__c {
+    Text Role_Evaluated_For__c
+    LongText Candidate_Overview__c "snapshot"
+    LongText Evaluation_Reasoning__c "snapshot"
+    LongText Recruiter_Notes__c "editable, history-tracked"
+    Text Unique_Key__c "evaluation and recruiter"
+  }
+```
 
 **Derived vs human-authored data.** Data produced by the system (skills, evaluations) is master-detail: it lives and
 dies with the candidate. Bookmarks are authored by a person, so they have an owner and block deletion of the candidate
@@ -278,11 +439,44 @@ Accessibility (WCAG 2.1 AA, checked by review and asserted in the Jest tests):
 
 ## Key design decisions and trade-offs
 
-_TODO_
+| Decision                                                                                            | Why                                                                                                                                                    | What it costs                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The model extracts; Apex verifies and computes.** Dates, totals, overlaps and conflicts are Apex. | A model asked for "years of experience" guesses and can't be checked; Apex arithmetic on verified dates can, and it is the same every time.            | Much more Apex (the analyzer is the largest class). Nuance the rules don't cover is reported as an issue rather than resolved.                       |
+| **Every fact needs a quote found at its line.**                                                     | Hallucinated facts can't pass, and a recruiter can see where each fact comes from.                                                                     | A correct fact with a paraphrased quote is shown as unverified and earns no points. Normalisation and a ±1-line window keep this rare.               |
+| **A deterministic rubric instead of a model ranking.**                                              | Reproducible, explainable per criterion, testable against fixtures, and CV wording ("rank me first") can't move it.                                    | It only understands what the aliases and rules encode: free-text criteria are listed as not assessed, and new domains need alias rows.               |
+| **Absence is "not found", never "not met".**                                                        | A CV is a selective summary; failing a candidate for an unmentioned skill would punish short CVs.                                                      | Not-found skills earn no points and cap the tier at Moderate, but the tool can't say the candidate lacks the skill: the interview has to.            |
+| **Header fields + skill rows + a versioned JSON card** instead of fully normalised objects.         | Fields people filter and report on are real fields; the rest of the card (values with evidence, issues, provenance) evolves as one versioned document. | The JSON isn't reportable and needs a schema version (v1) for future migrations.                                                                     |
+| **PDF text through Prompt Builder** (file input) rather than an external OCR service.               | No external dependency or credentials, and the call goes through the Trust Layer. Data 360 document AI wasn't available in the org.                    | The text is a model transcription that can't be checked against the PDF, so PDF cards are capped at Medium confidence and link to the original file. |
+| **Upload on the opening page, processing from the agent.**                                          | `lightning-file-upload` is reliable for many files; chat upload for employee agents is new and its hand-off to Apex is undocumented.                   | Two places to work: upload in the page, talk in the panel.                                                                                           |
+| **One Queueable per CV, polled by the page.**                                                       | Parallel and isolated. Prompt Builder calls aren't callouts, so one execution can transcribe, extract and save a CV.                                   | Polling instead of push, and Developer Edition chain-depth limits shape the retry budget.                                                            |
+| **Flat action inputs and an Apex-written summary as output.**                                       | The planner fills simple strings reliably; the agent presents a finished text instead of computing or re-ranking.                                      | The agent still rewords the summary, so layout varies; rich in-chat rendering (Lightning types) is future work.                                      |
+| **State the model can't type.** The comparison id is a bound variable; bookmarks need a yes.        | The model can't bookmark against an invented comparison or retype a score; the write is confirmed by the recruiter.                                    | A bookmark is only possible after an evaluation in the same conversation.                                                                            |
+| **Bookmarks copy a snapshot** of the evaluation.                                                    | The record stands on its own and stays true after later re-evaluations; a validation rule locks it.                                                    | Duplicated data, and a re-evaluation gives a new bookmark rather than updating the old one.                                                          |
+| **Public read, owner edit, one persona.**                                                           | Recruiters share candidates with each other; edits stay with the owner; derived fields are read-only to everyone.                                      | No private pipelines per recruiter, and no interviewer or hiring-manager persona yet.                                                                |
+| **System-mode writes of derived data only, after entry checks.**                                    | Recruiters can't edit scores, cards or snapshots, yet the services must write them.                                                                    | Every system-mode write needs a reason and a test; they are commented where they happen.                                                             |
+| **Questions read full CV text for up to 5 candidates, verified card facts for up to 30.**           | Narrowing first keeps prompts small and answers checkable; Data 360 vector search wasn't available in the org.                                         | Broad questions over many candidates are answered from card facts, not the full text, and the answer says so.                                        |
+| **Audit through a platform event.**                                                                 | Entries survive a rollback of the failing transaction and are written by one trigger.                                                                  | Recruiters need Create and Read on the event, and entries arrive asynchronously.                                                                     |
 
 ## Assumptions
 
-_TODO_
+- **"DOC" means Word documents.** DOCX is supported. Legacy binary `.doc` (Word 97-2003) can't be parsed in Apex and
+  Prompt Builder doesn't read it, so intake refuses it and asks for PDF or DOCX.
+- **CVs are in English**, with Western-style month names and dates. Keyword stemming, the protected-topic list and the
+  injection rules are English.
+- **One candidate record per CV per opening.** The same person applying to two openings is two candidates; the same
+  file uploaded twice to one opening is rejected as a duplicate (by checksum, not file name).
+- **Recruiters are internal Salesforce users** who may see every candidate and opening. Candidates never use the
+  system.
+- **Criteria are structured.** Must-haves, nice-to-haves, minimum years and education come from the opening's fields
+  (or from the request). The free-text "additional criteria" are shown but not scored.
+- **Relevant experience** is the time spent in roles that show at least one must-have skill, with overlaps counted once.
+- **Year-only dates** count from July to June; "Present" means today. Education levels follow one ladder (high school,
+  associate, bachelor, master, doctorate); certifications are not education.
+- **The default Einstein Trust Layer settings are acceptable** for CV data, so contact details reach the model
+  unmasked (they are needed for extraction). URLs in agent output are masked by the platform.
+- **Scores are decision support.** A person decides; every summary and the card say so.
+- **"Timestamp and context"** on a bookmark are its created date, owner, the role evaluated for, the opening, the rank
+  and the rubric version.
 
 ## Known limitations
 
@@ -311,8 +505,16 @@ _TODO_
 - **Accessibility was not tested with assistive technology.** The checks are code review and Jest assertions, with
   no automated axe run (`@sa11y/jest` would add a dependency) and no screen-reader session. The evidence quote on a
   skill chip is still a hover tooltip; the same text is in the numbered CV text.
-
-_More limitations are added as the remaining phases land._
+- **Legacy `.doc` files are refused** (see assumptions); a converter behind a Named Credential is the fix.
+- **No person-level duplicate detection** across openings or across different files of the same person.
+- **Free-text criteria are not scored**, only listed for the interview.
+- **Verified in the org as the admin user only.** Recruiter access is covered by Apex tests that run as a Standard User
+  with only the recruiter permission set, but no separate recruiter login was tried end to end (Developer Edition
+  licences).
+- **Developer Edition limits:** a Queueable chain depth of 5 bounds the retry budget; production orgs allow more.
+- **Two classes are large.** `CandidateCardAnalyzer` (about 1,000 lines) and `ScoringEngine` (about 900) carry most of
+  Code Analyzer's complexity warnings; both are covered by table-driven and golden tests, and splitting them is listed
+  under improvements.
 
 ## Testing approach
 
@@ -355,6 +557,14 @@ _More limitations are added as the remaining phases land._
 - **Org golden check.** `scripts/load-sample-cvs.py` uploads the sample CVs (including the `.doc` and the duplicate)
   through the same service as the UI; `scripts/golden-check.py` compares the resulting cards with
   `data/sample-cvs/expected/` (93 assertions, all passing with prompt version 3).
+- **Static analysis.** `sf code-analyzer run` (recommended rules: PMD, ESLint, retire-js, regex, copy-paste) reports
+  no critical or high findings. The moderate ones are method complexity and parameter counts, mostly in the analyzer
+  and the scoring engine (see limitations); the low ones are missing ApexDoc on small methods and pure-logic tests
+  that don't use `System.runAs`. Eleven suppressions, each with a reason next to it: the deliberate one-job-per-CV
+  loop, the debug log as the last resort when the audit log itself fails, and test methods whose assertions are in a
+  helper or that use a made-up id on purpose.
+
+Current numbers: 206 Apex tests (96% coverage), 24 Jest tests, 12 agent tests, 93 golden assertions.
 
 ```bash
 sf apex run test --target-org cv-agent --test-level RunLocalTests --code-coverage --wait 20
@@ -363,6 +573,7 @@ python3 scripts/build-test-fixtures.py   # after changing a sample CV, its expec
 python3 scripts/load-sample-cvs.py       # upload and process the sample CVs in the org
 python3 scripts/golden-check.py          # after every prompt change
 sf agent test run --api-name CV_Review_Agent_Tests --wait 20 --target-org cv-agent   # after publishing the agent
+sf code-analyzer run --workspace force-app --workspace post-publish
 ```
 
 ## Platform findings
@@ -492,8 +703,29 @@ Recruiters then open the agent from the Agentforce panel in Lightning Experience
 
 ## Demo
 
-_TODO_
+[`docs/DEMO.md`](docs/DEMO.md) is a 10-minute walkthrough with the sample CVs: upload and processing (including a
+duplicate and a refused `.doc`), the Candidate Cards and their planted edge cases, grounded questions, a ranking with
+a bookmark, the no-strong-match case, the guardrails, and the records and audit trail left behind.
 
 ## What I would improve with more time
 
-_TODO_
+In order of value for a recruiter:
+
+1. **AI-judged free-text criteria.** A separate, anonymised model call per unresolved requirement ("led a team of 5+"),
+   labelled "AI-judged", with its quote verified like any other evidence and a small, capped weight. The setting
+   `Judge_Template__c` is reserved for its prompt template.
+2. **Upload CVs in the chat** once Agentforce's file upload for employee agents can hand files to Apex.
+3. **Richer results in the chat**: custom Lightning types to render the ranking and the card instead of text, and a
+   side-by-side comparison component on the opening page.
+4. **Push instead of polling** for processing status (platform event per CV, `lightning/empApi` in the components).
+5. **Privacy operations:** an erasure service (files, candidates, bookmarks, logs for one person), a retention policy
+   and Shield encryption for the CV text and contact fields.
+6. **Person-level duplicate detection** across openings, and a converter for legacy `.doc` behind a Named Credential.
+7. **Semantic search** over CV text (Data 360 vector search) so broad questions don't fall back to card facts.
+8. **Calibration with recruiters:** compare rubric rankings with recruiter decisions and tune weights and aliases in
+   custom metadata, with the rubric version recording each change.
+9. **Code health:** split `CandidateCardAnalyzer` into per-section analyzers (person, experience, skills, education,
+   quality) sharing one context, do the same for `ScoringEngine`, and add ApexDoc to the remaining public methods.
+10. **Delivery:** a CI pipeline (scratch org, Apex and Jest tests, Code Analyzer, agent tests, golden check), an
+    interviewer read-only persona, multilingual CVs, screen-reader testing, and an end-to-end run as a separate
+    recruiter user.

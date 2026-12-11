@@ -99,12 +99,13 @@ const cardData = (overrides) => ({
   ...overrides
 });
 
-async function flushPromises() {
-  for (let i = 0; i < 10; i++) {
-    // eslint-disable-next-line no-await-in-loop
-    await Promise.resolve();
-  }
-}
+// Each then() is one microtask hop; ten covers the chained awaits (action, then refresh).
+// Not setTimeout: the polling tests use fake timers.
+const flushPromises = () =>
+  Array.from({ length: 10 }).reduce(
+    (chain) => chain.then(() => undefined),
+    Promise.resolve()
+  );
 
 async function mount() {
   const element = createElement("c-candidate-card", { is: CandidateCard });

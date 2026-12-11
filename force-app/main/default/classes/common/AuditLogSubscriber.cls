@@ -26,6 +26,8 @@ public inherited sharing class AuditLogSubscriber {
   /**
    * @param events delivered events
    */
+  // When the audit log itself can't be written, the debug log is the only place left to report it.
+  @SuppressWarnings('PMD.AvoidDebugStatements')
   public static void write(List<CV_Agent_Log__e> events) {
     List<Agent_Audit_Log__c> logs = new List<Agent_Audit_Log__c>();
     for (CV_Agent_Log__e event : events) {

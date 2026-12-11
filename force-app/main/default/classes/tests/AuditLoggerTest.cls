@@ -110,6 +110,8 @@ private class AuditLoggerTest {
     Assert.areEqual(10, AuditLogger.redact('x'.repeat(50), 10).length());
   }
 
+  // A made-up id: the test only checks that the subscriber copies it.
+  @SuppressWarnings('PMD.AvoidHardcodingId')
   @IsTest
   static void subscriberDropsValuesThatDoNotFit() {
     Agent_Audit_Log__c log = AuditLogSubscriber.toLog(

@@ -190,7 +190,9 @@ function field(label, value) {
     ref: refLabel(v.ref),
     quote: v.quote,
     note: v.note,
-    tooltip: v.quote ? `“${v.quote}” (${refLabel(v.ref)})` : refLabel(v.ref)
+    tooltip: v.quote
+      ? `${quoted(v.quote)} (${refLabel(v.ref)})`
+      : refLabel(v.ref)
   };
 }
 
@@ -204,7 +206,7 @@ function experience(card) {
         ? `${total.computedYears} years from dated roles`
         : "Not computable from the dates given",
     claimed: claimed
-      ? `CV states “${claimed}” (${refLabel(total.claimed.ref)})`
+      ? `CV states ${quoted(claimed)} (${refLabel(total.claimed.ref)})`
       : null,
     badge:
       status && total.status !== "EXTRACTED"
@@ -249,7 +251,7 @@ function skillGroups(skills) {
         tooltip:
           skill.verified === false
             ? "The cited text was not found in the CV: no credit"
-            : `${skill.quote ? `“${skill.quote}” ` : ""}(${refLabel(skill.ref)})`
+            : `${skill.quote ? `${quoted(skill.quote)} ` : ""}(${refLabel(skill.ref)})`
       }));
     return { ...group, skills: members, empty: members.length === 0 };
   }).filter((group) => !group.empty);
@@ -299,6 +301,11 @@ function refsLabel(refs) {
 
 function refLabel(ref) {
   return ref ? `line ${ref}` : "no line reference";
+}
+
+// Escaped: Code Analyzer's duplicate-code scanner can't read curly quotes in JavaScript source.
+function quoted(text) {
+  return `\u201c${text}\u201d`;
 }
 
 function list(value) {

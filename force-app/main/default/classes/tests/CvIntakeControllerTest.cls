@@ -133,6 +133,8 @@ private class CvIntakeControllerTest {
     }
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void badInputGetsActionableErrors() {
     System.runAs(TestDataFactory.recruiter()) {

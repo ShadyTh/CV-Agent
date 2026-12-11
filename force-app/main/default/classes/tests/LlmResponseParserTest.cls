@@ -17,11 +17,15 @@ private class LlmResponseParserTest {
     Assert.areEqual(json, LlmResponseParser.jsonObject(json + ' {"second":2}'));
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void cutOffObjectIsRetryable() {
     assertRetryable('{"fullName": {"value": "Ana"}, "skills": [', 'cut off');
   }
 
+  // The assertions are in the assert* helper.
+  @SuppressWarnings('PMD.ApexUnitTestClassShouldHaveAsserts')
   @IsTest
   static void missingOrEmptyJsonIsRetryable() {
     assertRetryable('I cannot help with that.', 'no JSON');

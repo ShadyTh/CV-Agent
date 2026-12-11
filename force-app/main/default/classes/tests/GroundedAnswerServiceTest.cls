@@ -405,6 +405,8 @@ private class GroundedAnswerServiceTest {
     }
   }
 
+  // Three small cases in one test; each runs one mocked call.
+  @SuppressWarnings('PMD.OperationWithLimitsInLoop')
   @IsTest
   static void unreadableOrIncompleteAnswersAreRetryableFailures() {
     for (
