@@ -12,6 +12,19 @@ Two rules run through the design: **the LLM reads, code decides** (models turn t
 Apex verifies every fact against the CV and does all scoring), and **no evidence, no points** (every fact carries a
 line reference and a quote that Apex has checked, and anything unverified is shown as such and earns nothing).
 
+## Reviewing this repository
+
+- **No org needed to read the code or run the component tests:** `npm install && npm run test:unit` (24 Jest tests).
+  The Apex tests, the agent tests and the golden check need an org with Agentforce and Einstein generative AI; this
+  was built on an Agentforce Developer Edition (Winter '27). See [setup](#setup-and-deployment).
+- **Where to start:** the agent (`aiAuthoringBundles/CV_Review_Agent/CV_Review_Agent.agent`), evidence and the card
+  (`ingestion/CandidateCardAnalyzer.cls`, `ingestion/EvidenceVerifier.cls`), scoring and explanations
+  (`scoring/ScoringEngine.cls`, `scoring/RecommendationFormatter.cls`), grounded answers
+  (`services/GroundedAnswerService.cls`) and the processing job (`ingestion/CvProcessingJob.cls`). Apex classes are
+  under `force-app/main/default/classes/`.
+- **Sample data:** five fictional CVs with planted edge cases and their expected results in
+  [`data/sample-cvs/`](data/sample-cvs/README.md); [`docs/DEMO.md`](docs/DEMO.md) walks through them.
+
 ## Contents
 
 1. [How the brief is covered](#how-the-brief-is-covered)
